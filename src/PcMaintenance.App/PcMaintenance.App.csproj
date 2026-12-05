@@ -20,4 +20,10 @@
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
   </ItemGroup>
 
+  <!-- 傳屏大屏：內嵌的第三方開源網頁檔，複製到輸出供本機瀏覽器開啟（出處見 Assets\screencast\ATTRIBUTION.md） -->
+  <ItemGroup>
+    <None Remove="Assets\screencast\**" />
+    <Content Include="Assets\screencast\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

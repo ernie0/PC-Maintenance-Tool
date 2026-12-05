@@ -52,6 +52,9 @@
         <DataTemplate DataType="{x:Type vm:RemoteAssistViewModel}">
             <views:RemoteAssistView />
         </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ScreenCastViewModel}">
+            <views:ScreenCastView />
+        </DataTemplate>
     </Window.Resources>
 
     <Grid>
