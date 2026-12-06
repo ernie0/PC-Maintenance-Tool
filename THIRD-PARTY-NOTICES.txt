@@ -17,6 +17,14 @@ System.Management                                  MIT            https://github
 System.ServiceProcess.ServiceController            MIT            https://github.com/dotnet/runtime
 System.Diagnostics.EventLog                        MIT            https://github.com/dotnet/runtime
 CommunityToolkit.Mvvm                              MIT            https://github.com/CommunityToolkit/dotnet
+Vortice.DirectX、Vortice.MediaFoundation           MIT            https://github.com/amerkoleci/Vortice.Windows
+Vortice.Mathematics                                MIT            https://github.com/amerkoleci/Vortice.Mathematics
+SharpGen.Runtime、SharpGen.Runtime.COM             MIT            https://github.com/SharpGenTools/SharpGenTools
+  遠端協助用來解碼遠端畫面（0.8.0 起）。Used by Remote Assist to decode the remote screen (since 0.8.0).
+班務大屏傳屏助手（Screen Remote）網頁檔             MIT            https://github.com/huahua718-creator/screen-remote
+  「傳屏大屏」內嵌的網頁（0.8.1 起，安裝在 Assets\screencast；firebase-config.js 已換成佔位，其餘未修改）。
+  Web pages embedded for the Screen Cast page (since 0.8.1, installed under Assets\screencast;
+  firebase-config.js replaced with placeholders, other files unmodified).
 
 .NET 執行環境與 WPF 本身也包含其他第三方元件，其授權聲明見：
 The .NET runtime and WPF contain further third-party components; see their notices:
@@ -79,3 +87,86 @@ LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE A
 IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+------------------------------------------------------------------------------------------------
+Vortice.DirectX, Vortice.MediaFoundation, Vortice.Mathematics
+
+MIT License
+
+Copyright (c) Amer Koleci and Contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+------------------------------------------------------------------------------------------------
+SharpGen.Runtime, SharpGen.Runtime.COM
+
+MIT License
+
+Copyright (c) 2010-2017 Alexandre Mutel, 2017-2023 Jeremy Koritzinsky, 2023-2024 Amer Koleci
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+------------------------------------------------------------------------------------------------
+班務大屏傳屏助手（Screen Remote）
+https://github.com/huahua718-creator/screen-remote
+
+作者標示：華爸的數位魔法（https://huahua-tools-portal.vercel.app）。上游 README 聲明「本專案採用
+MIT License 授權開放使用」，但上游 repo 沒有附 LICENSE 檔（2026-12-05 取自 commit 0d9057a），
+下列版權行依上游 README 的作者標示填寫，條文為 MIT License 標準條文。
+The upstream README states that the project is released under the MIT License, but the upstream
+repository has no LICENSE file (taken at commit 0d9057a on 2026-12-05). The copyright line below
+follows the author credit in the upstream README; the terms are the standard MIT License.
+
+MIT License
+
+Copyright (c) 華爸的數位魔法 (https://github.com/huahua718-creator)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
