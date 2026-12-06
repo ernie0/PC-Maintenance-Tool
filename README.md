@@ -2,7 +2,7 @@
 
 [![建置與測試](https://github.com/ernie0/PC-Maintenance-Tool/actions/workflows/build.yml/badge.svg)](https://github.com/ernie0/PC-Maintenance-Tool/actions/workflows/build.yml)
 
-Windows 10／11 的電腦維護程式，介面為繁體中文：一鍵維護、垃圾檔清理、開機與背景程式、工作管理員、軟體解除安裝、磁碟分析與磁碟工具、記憶體、系統調校與修復工具。做過的系統變更都記在「變更紀錄」，可以還原。不含廣告、不收集使用資料；程式不會自己連網，只有按下「查詢主機名稱」「開始診斷」或「檢查更新」時才會連線（見「安全設計」）。
+Windows 10／11 的電腦維護程式，介面為繁體中文：一鍵維護、垃圾檔清理、開機與背景程式、工作管理員、軟體解除安裝、磁碟分析與磁碟工具、記憶體、系統調校與修復工具，以及遠端協助與傳屏大屏。做過的系統變更都記在「變更紀錄」，可以還原。不含廣告、不收集使用資料；程式不會自己連網，只有按下「查詢主機名稱」「開始診斷」「檢查更新」、遠端協助的「查詢線上電腦」「連線」「直連」，或從傳屏大屏開啟網頁時才會連線（見「安全設計」）。
 
 最初是為了在公司多台電腦上取代 Glary Utilities 的常用功能而做，也整合了 Windows 工作管理員，以及 Wintoys 一類工具的系統調校與修復功能。本專案與 Glary Utilities、Wintoys、Microsoft 都沒有關聯。
 
@@ -95,7 +95,7 @@ Windows 10／11 64 位元。完整版安裝檔已內含 .NET 執行環境，不�
 靜默安裝（例如用派送工具或登入指令碼）：
 
 ```bat
-PcMaintenance-Setup-0.7.0.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SETTINGS="\\伺服器\共用\settings.json" /TASKS="autoclean"
+PcMaintenance-Setup-0.8.1.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SETTINGS="\\伺服器\共用\settings.json" /TASKS="autoclean"
 ```
 
 | 參數 | 用途 |
