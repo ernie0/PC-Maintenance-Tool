@@ -100,8 +100,9 @@ public sealed partial class ScreenCastViewModel : PageViewModel
     {
         string cfg = Path.Combine(WebRoot, "firebase-config.js");
         if (!File.Exists(cfg)) { Status = "找不到 firebase-config.js。"; return; }
-        OpenInBrowser(cfg); // 以關聯程式（記事本等）開啟
-        Status = "已開啟 firebase-config.js，填入你的 Firebase 金鑰後存檔即可（步驟見部署說明）。";
+        Status = OpenInNotepad(cfg)
+            ? "已用記事本開啟 firebase-config.js。這份只影響本機預覽；正式使用請改部署出去的那份（步驟見部署說明）。"
+            : "無法開啟記事本。";
     }
 
     /// <summary>開啟部署與 Firebase 設定說明（README）。</summary>
@@ -109,9 +110,21 @@ public sealed partial class ScreenCastViewModel : PageViewModel
     private void OpenDeployGuide()
     {
         string readme = Path.Combine(WebRoot, "README.md");
-        string target = File.Exists(readme) ? readme : WebRoot;
-        OpenInBrowser(target);
-        Status = "已開啟部署與 Firebase 設定說明。";
+        if (!File.Exists(readme)) { Status = "找不到部署說明（README.md），請重新安裝本工具。"; return; }
+        Status = OpenInNotepad(readme) ? "已用記事本開啟部署與 Firebase 設定說明。" : "無法開啟記事本。";
+    }
+
+    // 一律用記事本開：.js 在 Windows 預設關聯 Windows Script Host，用 ShellExecute 開會被當成腳本執行；.md 常沒有關聯程式。
+    private static bool OpenInNotepad(string file)
+    {
+        try
+        {
+            var psi = new ProcessStartInfo("notepad.exe") { UseShellExecute = false };
+            psi.ArgumentList.Add(file);
+            Process.Start(psi);
+            return true;
+        }
+        catch { return false; }
     }
 
     private static void OpenInBrowser(string target)
