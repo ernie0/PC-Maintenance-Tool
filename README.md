@@ -14,9 +14,10 @@ Windows 10／11 的電腦維護程式，介面為繁體中文：一鍵維護、�
 
 | 檔案 | 大小 | 適用 |
 | --- | --- | --- |
-| `PcMaintenance-Setup-<版本>.exe`（完整版） | 約 44 MB | 任何 Windows 10／11 64 位元電腦；內含 .NET 執行環境，安裝時不需要網路 |
+| `PcMaintenance-Setup-<版本>.exe`（完整版） | 約 45 MB | 任何 Windows 10／11 64 位元電腦；內含 .NET 執行環境，安裝時不需要網路 |
 | `PcMaintenance-Setup-<版本>-lite.exe`（精簡版） | 約 5 MB | 已有 .NET 10 桌面執行環境的電腦；沒有時安裝前會先從 Microsoft 下載安裝（約 58 MB） |
-| `電腦維護工具使用說明書-<版本>.pdf` | 約 2.2 MB | 圖文使用說明書；安裝後開始功能表也有 |
+| `PcMaintenance-Manual-<版本>.pdf`（電腦維護工具使用說明書） | 約 2.2 MB | 圖文使用說明書；安裝後開始功能表也有 |
+| `PcMaintenance-RemoteAgent-Setup-<版本>.exe`（遠端協助被控端） | 約 27 MB | 裝在要被遠端協助的電腦；需要系統管理員，會開放 Windows 防火牆 TCP 18010，內含執行環境（見下方「遠端協助」） |
 
 安裝檔旁的 `.sha256` 是檢查碼（PowerShell：`Get-FileHash 安裝檔路徑`）。程式與安裝檔沒有數位簽章，第一次執行可能出現「Windows 已保護您的電腦」，確認檢查碼相符後按「其他資訊」→「仍要執行」。
 
@@ -36,6 +37,8 @@ Windows 10／11 的電腦維護程式，介面為繁體中文：一鍵維護、�
 | 系統工具 | 修復：SFC、DISM RestoreHealth、清理更新元件、重設 Windows 更新、重設 Winsock、備份驅動程式（在系統管理員命令視窗執行）；擷取網路封包（Windows 內建封包監視器，最多 5 分鐘，存成 Wireshark 可開啟的 .pcapng）；快速處理：清除 DNS 快取、重建圖示快取、重新啟動檔案總管、重新啟動顯示卡驅動程式、重設 Microsoft Store、清除卡住的列印工作、校正電腦時間、電池使用報告（筆電）、電腦不睡眠或自己醒來；還原點；Windows 內建管理工具捷徑（含上帝模式） |
 | 電腦資訊 | Windows 版本、功能更新與組建、安裝日期；電腦製造商、型號、序號、主機板、BIOS、安全開機；處理器、記憶體模組、顯示卡、磁碟、網路卡；上次安裝 Windows 更新的日期與失敗的更新、裝置管理員中有問題的裝置、筆電電池健康度（目前充飽容量對原始容量）、印表機；安全性設定（防火牆、BitLocker、遠端桌面、SMBv1、使用者帳戶控制、自動登入、Guest 與系統管理員帳號）；最近 30 天的穩定度（藍色畫面、不正常關機、磁碟與硬體錯誤、常當機的程式）；Windows 10 電腦能不能升級到 Windows 11（TPM 2.0、UEFI、安全開機、處理器、記憶體、磁碟）；檔案備份（OneDrive 資料夾備份、檔案歷程記錄、備份軟體）。可複製全部、「複製求助資訊」（電腦名稱、使用者、IP、型號序號、Windows 版本、已開機多久、剩餘空間），或匯出 CSV（一台一列，含各磁碟的剩餘空間，可在「多台電腦」頁彙整），或匯出一頁可列印的「電腦健檢報告」（需要注意的事項排在最前面） |
 | 多台電腦 | 讀取一個資料夾（通常是共用資料夾）裡各台電腦匯出的電腦配備、軟體清單與瀏覽器擴充功能（安裝時勾「定期匯出」就會每天自動存過去），一台電腦一列：Windows 版本、上次 Windows 更新、最少的剩餘空間，以及需要注意的事項（Windows 10 與能否升級、太久沒更新、更新安裝失敗、磁碟快滿或健康警告、照目前速度多久會滿、有問題的裝置、電池老化、安全性設定、沒有備份、太久沒重新開機、最近 30 天的藍色畫面與不正常關機、資料太久沒更新），需要注意的電腦排在前面並標色；同一台電腦有多份檔案時只看最新的一份。「軟體與擴充功能」分頁列出每個軟體裝在哪幾台、哪幾台還是舊版。可匯出彙整表 CSV。只讀取選定資料夾裡的檔案，不會連到其他電腦 |
+| 遠端協助 | 從這台電腦看到另一台電腦的畫面並用滑鼠鍵盤操作。在區域網路直接連線（目前的被控端只支援這種）；控制端另外支援經公司轉送伺服器連線（伺服器要另外架設）。連上時兩邊顯示同一組六位數驗證碼供核對；可以切換螢幕、把檔案傳到被控電腦（傳完核對 SHA-256）、同步剪貼簿文字，意外斷線每 2 秒自動重連。被控電腦要安裝另外下載的被控端安裝程式 |
+| 傳屏大屏 | 會議室、教室的大螢幕電腦開啟接收畫面，手機掃 QR Code（或輸入 6 位數配對碼）就能投影照片、PDF 簡報、檔案、網址或手機鏡頭，並在畫面上手寫標註；手機與大螢幕不必在同一個 Wi-Fi。內嵌開源專案「班務大屏傳屏助手」（MIT），以瀏覽器開啟。正式使用前要把網頁部署成 https 網站並設定公司自己的 Firebase |
 | 變更紀錄 | 上面做過的系統變更都會記錄，選取後可以還原 |
 
 | 一鍵維護進度 | 系統調校 |
@@ -45,6 +48,8 @@ Windows 10／11 的電腦維護程式，介面為繁體中文：一鍵維護、�
 | ![磁碟分析](docs/manual/images/08-磁碟分析-空間.png) | ![變更紀錄](docs/manual/images/16-變更紀錄.png) |
 | **多台電腦（範例資料）** | **軟體更新** |
 | ![多台電腦](docs/manual/images/21-多台電腦.png) | ![軟體更新](docs/manual/images/22-軟體更新.png) |
+| **遠端協助** | **傳屏大屏** |
+| ![遠端協助](docs/manual/images/27-遠端協助.png) | ![傳屏大屏](docs/manual/images/28-傳屏大屏.png) |
 
 ## 安全設計
 
@@ -72,11 +77,15 @@ Windows 10／11 的電腦維護程式，介面為繁體中文：一鍵維護、�
 - Windows 更新狀態、有問題的裝置、電池與印表機都只讀取，不會開始下載更新或變更裝置。
 - 安全性設定只讀取並說明在哪裡調整，不會自動修改；檢查自動登入時只看有沒有存密碼，不讀取密碼內容。
 - 電腦健檢報告含電腦名稱、序號與網路位址，報告裡也會提醒只交給負責維護的人員；程式不會自動把報告傳到任何地方。
+- 遠端協助的畫面與操作都端對端加密（ECDH P-256 交換金鑰、AES-256-GCM），每次連線換新金鑰；兩邊顯示同一組六位數驗證碼，一致就代表中間沒有人換掉金鑰，不一致請立即中斷。經伺服器連線時，伺服器只轉送加密後的資料並記錄誰、何時連哪台，看不到畫面內容。區網直連沒有帳號密碼：被控端開著時，同一個網路上知道位址的人都可能連入，所以被控端只在需要協助時開啟、用完關閉。傳到被控電腦的檔案會去掉路徑、只存進收檔資料夾，同名時自動加序號，不會覆蓋既有檔案。
+- 傳屏大屏只在按下按鈕時開啟瀏覽器。內建網頁不附任何金鑰（原作者的示範 Firebase 金鑰已移除），公司要用自己的 Firebase 專案；Firebase 只交換配對訊息，照片、檔案與鏡頭畫面在手機與大螢幕之間以 WebRTC 點對點傳送，收到的檔案只留在瀏覽器記憶體。本機預覽只綁 127.0.0.1，只提供內建網頁資料夾裡的檔案；「設定 Firebase」「部署說明」一律用記事本開啟，不會執行檔案。
 - 平常以一般權限執行；需要系統管理員權限的項目會標示，按上方按鈕才重新以系統管理員啟動。
 
 ## 系統需求
 
 Windows 10／11 64 位元。完整版安裝檔已內含 .NET 執行環境，不需另外安裝；精簡版使用電腦上的 .NET 10 桌面執行環境，電腦沒有時安裝檔會先從 Microsoft 下載安裝（見下方「安裝與部署」）。
+
+遠端協助的被控端同樣是 Windows 10／11 64 位元（安裝程式內含執行環境）。傳屏大屏的大螢幕電腦要有 Edge 或 Chrome，大螢幕與手機都要能上網。
 
 ## 介面與動畫
 
@@ -90,7 +99,7 @@ Windows 10／11 64 位元。完整版安裝檔已內含 .NET 執行環境，不�
 
 精簡版下載的是 Microsoft 官方的 .NET 10.0.14 桌面執行環境，需要能連上 `builds.dotnet.microsoft.com`；下載後核對 SHA-256，不符就不執行，「準備安裝」頁也會先註明要下載。解除安裝電腦維護工具時不會移除這個執行環境（其他程式也可能用到），之後的安全性更新由 Microsoft Update（Windows Update 的「接收其他 Microsoft 產品的更新」）或公司的派送工具提供。
 
-圖文使用說明書 `電腦維護工具使用說明書-<版本>.pdf` 在 Releases 與自行打包的 `dist\`（可編輯版為同名 .docx），安裝後開始功能表也有「電腦維護工具使用說明書」。
+圖文使用說明書在 Releases（`PcMaintenance-Manual-<版本>.pdf`）與自行打包的 `dist\`（`電腦維護工具使用說明書-<版本>.pdf`，可編輯版為同名 .docx），安裝後開始功能表也有「電腦維護工具使用說明書」。
 
 靜默安裝（例如用派送工具或登入指令碼）：
 
@@ -137,6 +146,24 @@ PcMaintenance-Setup-0.8.1.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SETTINGS
 - 沒有設定 `inventoryFolder` 時什麼都不做。舊檔案不會自動刪除，資料夾裡的檔案多時，「多台電腦」頁依檔名只讀每台電腦最新的幾份。
 
 要關閉：重新安裝時不勾選，或在「開機與背景」停用名為 `PcMaintenanceAutoExport` 的開機啟動項。
+
+## 遠端協助
+
+- **被控電腦**：從 Releases 下載 `PcMaintenance-RemoteAgent-Setup-<版本>.exe`，以系統管理員安裝；安裝時會開放 Windows 防火牆 TCP 18010，解除安裝時移除這條規則。需要協助時從開始功能表開「啟動遠端協助被控端」，視窗會列出這台的 IP，關閉視窗就停止。
+- **控制端**：電腦維護工具的「遠端協助」頁，在「區網直連」填被控電腦的 IP（port 18010），按「直連」，核對兩邊的驗證碼後就能操作；按「傳檔」把檔案送到被控端程式旁的「收到的檔案」資料夾。
+- **經伺服器連線**：轉送伺服器在 `src/PcMaintenance.Remote.Server`（只用 .NET，可在 NAS 的 Linux 執行），還沒有隨 Releases 提供；目前的被控端也還不會向伺服器登記，所以請先用區網直連。
+- 操作步驟見使用說明書 4.13。
+
+## 傳屏大屏
+
+手機要連得到大螢幕，網頁必須放在可以公開連線的 https 網址，而且要用公司自己的 Firebase 專案配對。第一次使用前：
+
+1. 把 `C:\Program Files\PcMaintenance\Assets\screencast` 整個複製出來。
+2. 建立自己的 Firebase 專案並開啟 Realtime Database，把 `apiKey`、`authDomain`、`databaseURL`、`projectId` 填進複製出來的 `firebase-config.js`（步驟見同資料夾的 `README.md`）。
+3. 把這個資料夾部署到 Vercel、Netlify 等提供 https 的網站。
+4. 在「傳屏大屏」頁填這個網址，按「開啟大屏接收端」；網址會記住。
+
+「開啟本機內建網頁」只能在同一台電腦預覽，手機連不到 127.0.0.1。網頁原始檔的出處與本地變更見 [ATTRIBUTION.md](src/PcMaintenance.App/Assets/screencast/ATTRIBUTION.md)，操作步驟見使用說明書 4.14。
 
 ## 命令列
 
@@ -194,14 +221,17 @@ PcMaintenance-Setup-0.8.1.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SETTINGS
 - `maintenance.json`：上次一鍵維護的時間、處理項數與釋放空間
 - `fleet-folder.txt`：「多台電腦」頁上次選的資料夾
 - `auto-export.json`：上次定期匯出的時間與資料夾
+- `screencast-url.txt`：「傳屏大屏」頁上次填的網址
 
 解除安裝不會刪除這些資料，避免之後無法還原。
 
 ## 開發與打包
 
 - 需要 .NET 10 SDK；打包另需 Inno Setup 6 或 7。
-- 結構：`src/PcMaintenance.Core`（功能邏輯）、`src/PcMaintenance.App`（WPF 介面）、`tests/PcMaintenance.Core.Tests`（xUnit）。
-- 建置、測試與直接執行：`dotnet build PcMaintenance.slnx`、`dotnet test tests\PcMaintenance.Core.Tests`、`dotnet run --project src\PcMaintenance.App`。
+- 結構：`src/PcMaintenance.Core`（功能邏輯）、`src/PcMaintenance.App`（WPF 介面；傳屏大屏的內嵌網頁在 `Assets/screencast`）、`tests/PcMaintenance.Core.Tests`（xUnit）。遠端協助：`src/PcMaintenance.Remote.Core`（加密通道與協定，`net10.0` 跨平台）、`src/PcMaintenance.Remote.Agent`（被控端的畫面擷取、編碼與輸入）、`src/PcMaintenance.Remote.Viewer`（控制端解碼）、`src/PcMaintenance.Remote.Server`（轉送伺服器，`net10.0`）、`tools/remote-agent`（被控端主控台程式），測試在 `tests/PcMaintenance.Remote.Core.Tests`、`tests/PcMaintenance.Remote.Agent.Tests`。
+- 建置、測試與直接執行：`dotnet build PcMaintenance.slnx`、`dotnet test tests\PcMaintenance.Core.Tests`（遠端協助另跑 `tests\PcMaintenance.Remote.Core.Tests`、`tests\PcMaintenance.Remote.Agent.Tests`）、`dotnet run --project src\PcMaintenance.App`。
+- 主安裝檔只含控制端；遠端協助的被控端安裝程式另外打包，不在 `installer\build-installer.ps1` 裡。
+- 新增或修改 XAML 後，App 的增量建置偶爾出現 `BG1002 找不到 …\*.baml`：刪掉 `src\PcMaintenance.App\obj\Release` 與 `bin\Release` 再建置即可，乾淨建置與 GitHub Actions 不受影響。
 - 打包：`pwsh -File installer\build-installer.ps1`，會依序跑測試、發佈 win-x64 單一 exe 兩種（完整版自帶執行環境、精簡版使用電腦上的執行環境）、編譯兩個安裝檔並各產生 SHA-256。版本號在 `Directory.Build.props`；精簡版要下載的執行環境版本與 SHA-256 在 `installer\PcMaintenance.iss` 開頭（`RuntimeVersion`、`RuntimeSha256`），換版本的方法寫在旁邊的註解。
 - 每次推送到 GitHub 會自動建置並跑單元測試（[.github/workflows/build.yml](.github/workflows/build.yml)）；安裝檔仍在本機打包。
 - 需要系統管理員或會改動系統的功能（安裝檔、程式流量、封包擷取、清除列印工作、校正時間、舊版 Windows 清理等）用 Windows Sandbox 驗證，不動本機：`pwsh -File tools\sandbox\Run-SandboxTest.ps1 -Test <測試名稱>`，說明見 [tools/sandbox/README.md](tools/sandbox/README.md)。
@@ -209,13 +239,14 @@ PcMaintenance-Setup-0.8.1.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SETTINGS
 
 ## 已知限制
 
+- 遠端協助：目前的被控端只支援區網直連，啟動後會顯示一個視窗；不同網段被隔離、或被控電腦的防火牆擋住 TCP 18010 時連不上。被控端以一般權限執行，被控電腦出現 UAC 權限視窗、鎖定畫面或登入畫面時看不到也無法操作，以系統管理員身分執行的視窗看得到但無法操作。沒有聲音，剪貼簿只同步文字。轉送伺服器與經伺服器連線的被控端還沒有提供。
+- 傳屏大屏：要把網頁部署成 https 網站並設定 Firebase，手機才連得上；網頁會從 www.gstatic.com 載入 Firebase 程式庫，公司網路擋住時無法配對。「設定 Firebase」改的是安裝資料夾裡的那份，只影響本機預覽、需要系統管理員、升級時會被新版覆蓋，「設定與部署」區塊的提示也只檢查這一份。網頁的介面與功能照上游原樣，不在本工具控制內。
 - 軟體更新要靠 Windows 的套件管理員 winget（Windows 10 1809 以後、Windows 11 從 Microsoft Store 的「應用程式安裝程式」取得；LTSC 版與 Windows Server 沒有），而且只找得到 winget 軟體來源裡有的軟體。
-
 - 「多台電腦」只看得到各台電腦匯出檔裡有的欄位：0.5.0 以前匯出的檔案沒有「磁碟空間」，0.4.0 以前的也沒有更新、裝置與安全性欄位，這些欄位會顯示「—」，各台電腦換成新版再匯出一次即可。資料多新，取決於各台電腦多久匯出一次；超過 14 天沒有新檔案的電腦會標示「資料已經 N 天沒有更新」。
 - Windows 11 升級檢查只在 Windows 10 電腦上做。處理器優先採用 Windows 自己的相容性檢查結果（登錄中的 Appraiser 紀錄）；沒有這份紀錄時依型號判斷（Intel 第 8 代以後、AMD Ryzen 2000 系列以後），Pentium、Celeron、Xeon 等判斷不了的會顯示「無法判斷」，請用 Microsoft 的「電腦健康情況檢查」確認。
 - 檔案備份只能看出有沒有設定（OneDrive 資料夾備份、檔案歷程記錄、已安裝的備份或同步軟體），看不出最近一次備份是否成功；備份在 NAS 或伺服器端做的，這台電腦上看不到。
 - 數位簽章檢查不查憑證撤銷；沒有數位簽章不代表是惡意程式，很多小廠商的程式本來就沒有簽章，請依名稱與命令判斷。
-- 程式與安裝檔沒有數位簽章：從網路下載的副本會出現 SmartScreen 警告，部分防毒軟體可能需要加入例外。
+- 程式與安裝檔（含遠端協助被控端安裝程式）沒有數位簽章：從網路下載的副本會出現 SmartScreen 警告，部分防毒軟體可能需要加入例外；遠端控制類程式較常被防毒軟體攔下。
 - 精簡版在沒有 .NET 10 的電腦上第一次安裝需要網路（使用系統的 Proxy 設定）；公司網路擋 Microsoft 下載站時請改用完整版。
 - 網路診斷的「能不能上網」與「電腦時間」要連到 Microsoft 的連線測試網址與 time.windows.com；公司網路擋住時這兩項會顯示略過或失敗，不代表電腦本身有問題。時間伺服器用的是 UDP 123，常被公司防火牆擋住。
 - 開機時間與 BitLocker 狀態只有系統管理員讀得到；一般權限時會顯示要以系統管理員重新啟動。開機時間來自 Windows 自己的紀錄（Diagnostics-Performance），剛安裝好的電腦可能還沒有。
@@ -235,9 +266,11 @@ PcMaintenance-Setup-0.8.1.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SETTINGS
 
 ## 授權
 
-以 [MIT 授權](LICENSE)釋出。安裝檔內含的第三方元件（完整版內含 .NET 執行環境，以及 CommunityToolkit.Mvvm 等套件）的授權聲明見 [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)，安裝後也放在程式資料夾。
+以 [MIT 授權](LICENSE)釋出。安裝檔內含的第三方元件（完整版內含 .NET 執行環境，以及 CommunityToolkit.Mvvm、遠端協助用的 Vortice 與 SharpGen.Runtime 等套件，和傳屏大屏內嵌的網頁）的授權聲明見 [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)，安裝後也放在程式資料夾。
 
-網路頁的功能規劃參考了 [Sniffnet](https://github.com/GyulyVGC/sniffnet)（MIT／Apache-2.0）：依程式分流量、依連接埠標示服務、可疑 IP 清單、區域網路裝置。程式碼為獨立撰寫，沒有使用 Sniffnet 的程式碼或資料檔。
+傳屏大屏內嵌開源專案 [班務大屏傳屏助手（screen-remote）](https://github.com/huahua718-creator/screen-remote) 的網頁原始檔（作者：華爸的數位魔法；上游 README 聲明採用 MIT），除了 `firebase-config.js` 換成佔位值以外沒有修改，出處見 [ATTRIBUTION.md](src/PcMaintenance.App/Assets/screencast/ATTRIBUTION.md)。
+
+網路頁的功能規劃參考了 [Sniffnet](https://github.com/GyulyVGC/sniffnet)（MIT／Apache-2.0）：依程式分流量、依連接埠標示服務、可疑 IP 清單、區域網路裝置。程式碼為獨立撰寫，沒有使用 Sniffnet 的程式碼或資料檔。遠端協助的功能規劃參考了 [RustDesk](https://github.com/rustdesk/rustdesk) 等遠端桌面軟體，程式碼同樣為獨立撰寫，沒有使用它們的程式碼。
 
 ## 回報問題
 
