@@ -1,0 +1,2495 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>大屏多功能接收端</title>
+  <link rel="manifest" href="./manifest-screen.webmanifest">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="大屏接收端">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body, html {
+      width: 100%; height: 100%; overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      background: #020617; color: #fff; position: relative;
+    }
+
+    /* 🌟 現代極簡毛玻璃待機畫面 */
+    #qrcode-view {
+      display: flex; flex-direction: column; justify-content: center; align-items: center;
+      height: 100%; width: 100%; padding: 24px; text-align: center; position: relative;
+      background:
+        radial-gradient(circle at 18% 20%, rgba(59, 130, 246, 0.22) 0%, transparent 45%),
+        radial-gradient(circle at 82% 80%, rgba(16, 185, 129, 0.16) 0%, transparent 45%),
+        linear-gradient(145deg, #0f172a 0%, #111827 55%, #020617 100%);
+    }
+
+    #standby-clock {
+      position: absolute; top: 24px; right: 28px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      padding: 8px 16px; border-radius: 20px;
+      font-size: 0.92rem; color: #cbd5e1; font-weight: 600;
+      letter-spacing: 0.5px; font-variant-numeric: tabular-nums;
+    }
+
+    #screen-pwa-install-btn {
+      display: none;
+      position: absolute; top: 24px; left: 28px;
+      background: rgba(59, 130, 246, 0.18);
+      border: 1px solid rgba(96, 165, 250, 0.4);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      color: #e0f2fe; padding: 8px 15px; border-radius: 20px;
+      font-size: 0.86rem; font-weight: 600; cursor: pointer;
+      align-items: center; gap: 6px; transition: all 0.2s;
+    }
+    #screen-pwa-install-btn:hover { background: rgba(59, 130, 246, 0.34); transform: translateY(-1px); }
+
+    .standby-glass-card {
+      display: flex; align-items: center; gap: 40px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border-radius: 28px;
+      padding: 36px 42px;
+      max-width: 860px; width: 92%;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+
+    .standby-qr-col {
+      display: flex; flex-direction: column; align-items: center; flex-shrink: 0;
+    }
+
+    #qrcode {
+      background: #fff; padding: 16px; border-radius: 20px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35), 0 0 0 6px rgba(255, 255, 255, 0.08);
+      margin-bottom: 14px;
+    }
+
+    .qr-hint { font-size: 0.85rem; color: #94a3b8; font-weight: 500; }
+
+    .standby-info-col {
+      flex: 1; text-align: left; display: flex; flex-direction: column; justify-content: center;
+    }
+
+    .standby-badge {
+      display: inline-flex; align-items: center; gap: 6px; align-self: flex-start;
+      background: rgba(56, 189, 248, 0.15); color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      padding: 4px 12px; border-radius: 20px; font-size: 0.78rem; font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .standby-title { font-size: 1.75rem; font-weight: 800; color: #f8fafc; margin-bottom: 6px; letter-spacing: -0.4px; }
+    .standby-sub { font-size: 0.9rem; color: #94a3b8; margin-bottom: 18px; }
+
+    .pin-box {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 18px; padding: 12px 18px; margin-bottom: 18px;
+    }
+
+    .pin-label { font-size: 0.78rem; color: #94a3b8; margin-bottom: 2px; }
+
+    .pin-code {
+      font-size: 2.8rem; font-weight: 800; letter-spacing: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      background: linear-gradient(135deg, #60a5fa 0%, #38bdf8 50%, #34d399 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      line-height: 1.1;
+    }
+
+    .copy-link-btn {
+      background: rgba(255, 255, 255, 0.1); color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      padding: 8px 14px; border-radius: 12px; font-size: 0.82rem; font-weight: 600;
+      cursor: pointer; transition: all 0.2s; white-space: nowrap;
+    }
+    .copy-link-btn:hover { background: rgba(59, 130, 246, 0.35); border-color: #60a5fa; color: #fff; }
+
+    .standby-features {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+    }
+    .standby-feat-item {
+      background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px; padding: 9px 12px; font-size: 0.82rem; color: #cbd5e1;
+      display: flex; align-items: center; gap: 7px; font-weight: 500;
+    }
+
+    .standby-lock-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      margin-bottom: 14px; padding: 9px 14px; border-radius: 14px;
+      background: rgba(15, 23, 42, 0.48); border: 1px solid rgba(255, 255, 255, 0.14);
+      font-size: 0.82rem; color: #e2e8f0;
+    }
+    .standby-lock-bar.is-locked {
+      background: rgba(245, 158, 11, 0.14); border-color: rgba(251, 191, 36, 0.42); color: #fde68a;
+    }
+    .standby-lock-bar.is-unlocked {
+      background: rgba(16, 185, 129, 0.12); border-color: rgba(52, 211, 153, 0.35); color: #a7f3d0;
+    }
+    .screen-unlock-btn {
+      background: rgba(255, 255, 255, 0.14); color: #fff; border: 1px solid rgba(255, 255, 255, 0.24);
+      padding: 5px 11px; border-radius: 10px; font-size: 0.78rem; font-weight: 600;
+      cursor: pointer; white-space: nowrap; transition: all 0.18s;
+    }
+    .screen-unlock-btn:hover { background: rgba(255, 255, 255, 0.26); }
+
+    #screen-lock-pill {
+      position: fixed; bottom: 20px; right: 175px; z-index: 999;
+      display: none; align-items: center; gap: 6px;
+      background: rgba(15, 23, 42, 0.78); color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.18); padding: 10px 15px;
+      border-radius: 30px; cursor: pointer; font-weight: 600; font-size: 0.85rem;
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); transition: all 0.2s;
+    }
+    #screen-lock-pill.is-locked {
+      background: rgba(180, 83, 9, 0.82); border-color: rgba(251, 191, 36, 0.45);
+    }
+    #screen-lock-pill:hover { transform: translateY(-2px); filter: brightness(1.1); }
+
+    .standby-footer {
+      margin-top: 22px; font-size: 0.82rem; color: #64748b;
+    }
+    .standby-footer a {
+      color: #94a3b8; text-decoration: none; border-bottom: 1px dashed #475569; transition: color 0.15s;
+    }
+    .standby-footer a:hover { color: #60a5fa; border-bottom-color: #60a5fa; }
+
+    @media (max-width: 720px) {
+      .standby-glass-card { flex-direction: column; padding: 24px 20px; gap: 22px; }
+      .standby-info-col { text-align: center; align-items: center; width: 100%; }
+      .standby-badge { align-self: center; }
+      .pin-box { width: 100%; }
+      .pin-code { font-size: 2.2rem; }
+      .standby-features { width: 100%; }
+      #standby-clock { top: 12px; right: 14px; font-size: 0.8rem; padding: 6px 12px; }
+    }
+    
+    #iframe-view, #media-viewport, #video-container { 
+      display: none; position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; border: none; background: #000; z-index: 10;
+    }
+
+    /* 🌟 全螢幕媒體與縮放層 */
+    #media-viewport { overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+    #zoom-layer {
+      width: 100vw; height: 100vh; position: absolute; top: 0; left: 0;
+      display: flex; justify-content: center; align-items: center;
+      transform-origin: center center; will-change: transform;
+      touch-action: none; user-select: none; -webkit-user-select: none;
+    }
+
+    #photo-view { max-width: 100%; max-height: 100%; object-fit: contain; pointer-events: none; user-select: none; -webkit-user-select: none; }
+    #annotation-canvas { position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; pointer-events: auto; cursor: crosshair; touch-action: none; user-select: none; -webkit-user-select: none; }
+    #eraser-range-indicator {
+      display: none;
+      position: fixed;
+      left: 0;
+      top: 0;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 950;
+      transform: translate(-50%, -50%);
+      box-sizing: border-box;
+    }
+    #eraser-range-indicator svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      overflow: visible;
+    }
+
+    #remote-video { width: 100%; height: 100%; object-fit: contain; }
+    .live-badge { position: absolute; top: 20px; left: 20px; background: rgba(239, 68, 68, 0.9); backdrop-filter: blur(10px); color: white; padding: 6px 14px; border-radius: 20px; font-weight: bold; font-size: 0.88rem; z-index: 20; box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
+    
+    #reset-btn {
+      position: fixed; bottom: 20px; right: 20px; z-index: 999;
+      background: rgba(15, 23, 42, 0.78); color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.18); padding: 10px 18px;
+      border-radius: 30px; cursor: pointer; display: none; font-weight: 600; font-size: 0.9rem;
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); transition: all 0.2s;
+    }
+    #reset-btn:hover { background: rgba(239, 68, 68, 0.85); border-color: rgba(255, 255, 255, 0.35); transform: translateY(-2px); }
+
+    /* 大屏底部翻頁列 */
+    #screen-pager-bar {
+      display: none; position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.8); padding: 8px 16px; border-radius: 30px; z-index: 1000;
+      align-items: center; gap: 14px; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255,255,255,0.18); box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+    }
+    .screen-pager-btn { background: linear-gradient(135deg, #007aff, #2563eb); color: white; border: none; padding: 8px 16px; border-radius: 20px; font-weight: bold; font-size: 0.88rem; cursor: pointer; transition: transform 0.15s; }
+    .screen-pager-btn:hover { transform: scale(1.03); }
+
+    /* 🌟 大屏右上角工具列（含移動/縮放控制） */
+    #screen-draw-toolbar {
+      display: none; position: fixed; top: 20px; right: 20px;
+      background: rgba(15, 23, 42, 0.8);
+      padding: 8px 12px; border-radius: 30px; z-index: 1000; align-items: center; gap: 8px;
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255,255,255,0.18); box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+    }
+    .screen-color-btn { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #fff; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,0.3); transition: transform 0.15s, box-shadow 0.15s; }
+    .screen-color-btn.active { transform: scale(1.22); box-shadow: 0 0 0 2px #fff, 0 0 10px rgba(255,255,255,0.9); }
+    .screen-tool-btn { padding: 6px 12px; border-radius: 18px; border: none; background: rgba(255,255,255,0.12); color: white; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: background 0.15s; }
+    .screen-tool-btn:hover { background: rgba(255,255,255,0.22); }
+    .screen-tool-btn.active { background: #ff9500; }
+    .toolbar-divider { width: 1px; height: 18px; background: rgba(255,255,255,0.22); margin: 0 2px; }
+  
+    /* 📁 大屏功能懸浮按鈕樣式 */
+
+    .screen-fab-btn {
+      background: rgba(15, 23, 42, 0.78); color: #f8fafc; border: 1px solid rgba(255,255,255,0.18);
+      padding: 10px 18px; border-radius: 30px; font-weight: 600; font-size: 0.92rem;
+      cursor: pointer; display: flex; align-items: center; gap: 6px;
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.4); transition: all 0.2s;
+    }
+    .screen-fab-btn:hover { background: rgba(30, 41, 59, 0.92); transform: translateY(-2px); border-color: #60a5fa; }
+
+
+    
+    #screen-ft-badge {
+      display: none; background: #ff3b30; color: white; border-radius: 10px;
+      padding: 1px 7px; font-size: 0.75rem; font-weight: bold;
+    }
+
+    #screen-ft-toast {
+      display: none; position: fixed; top: 25px; left: 50%; transform: translateX(-50%);
+      background: rgba(28, 28, 30, 0.95); color: #fff; border: 1px solid #34c759;
+      padding: 12px 24px; border-radius: 30px; z-index: 10000;
+      backdrop-filter: blur(12px); box-shadow: 0 6px 24px rgba(0,0,0,0.6);
+      font-size: 1rem; font-weight: bold; cursor: pointer; animation: slideDown 0.3s ease;
+    }
+    @keyframes slideDown {
+      from { top: -50px; opacity: 0; }
+      to { top: 25px; opacity: 1; }
+    }
+
+    #screen-ft-modal {
+      display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+      background: rgba(0, 0, 0, 0.65); z-index: 9999; backdrop-filter: blur(8px);
+      justify-content: center; align-items: center;
+    }
+    .screen-ft-dialog {
+      background: #1c1c1e; color: #fff; width: 92%; max-width: 580px;
+      border-radius: 18px; border: 1px solid rgba(255,255,255,0.15);
+      box-shadow: 0 12px 48px rgba(0,0,0,0.8); padding: 22px;
+      max-height: 85vh; overflow-y: auto; box-sizing: border-box;
+    }
+    .sft-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 12px; margin-bottom: 14px; }
+    .sft-close-btn { background: #3a3a3c; border: none; color: #fff; width: 30px; height: 30px; border-radius: 50%; cursor: pointer; font-size: 0.9rem; }
+    .sft-btn { padding: 8px 16px; border-radius: 8px; border: none; font-weight: bold; cursor: pointer; font-size: 0.9rem; transition: background 0.2s; }
+    .sft-primary-btn { background: #007aff; color: white; }
+    .sft-primary-btn:hover { background: #0056b3; }
+    .sft-primary-btn:disabled { background: #555; cursor: not-allowed; }
+    .sft-action-btn { background: #3a3a3c; color: white; }
+    .sft-action-btn:hover { background: #48484a; }
+    
+    .sft-file-list { background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 6px; margin-top: 8px; }
+    .sft-file-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 0.88rem; }
+    .sft-file-row:last-child { border-bottom: none; }
+    .sft-download-link { background: #34c759; color: white; border: none; padding: 4px 12px; border-radius: 6px; text-decoration: none; font-size: 0.8rem; font-weight: bold; }
+    
+    .sft-progress-wrap { background: rgba(255,255,255,0.15); border-radius: 8px; height: 10px; overflow: hidden; margin-top: 6px; }
+    .sft-progress-fill { height: 100%; width: 0%; background: #007aff; transition: width 0.1s; }
+
+    /* 🎵 大屏 YouTube 背景音樂懸浮播放器 */
+    #screen-music-player {
+      display: none; position: fixed; bottom: 74px; left: 20px; width: 296px; z-index: 980;
+      background: rgba(15, 23, 42, 0.86); color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 18px;
+      padding: 10px 12px; backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+    }
+    .smp-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+    .smp-title-wrap { min-width: 0; flex: 1; }
+    .smp-badge { font-size: 0.7rem; color: #34d399; font-weight: 700; display: flex; align-items: center; gap: 4px; }
+    .smp-title { font-size: 0.84rem; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .smp-icon-btn {
+      background: rgba(255,255,255,0.12); color: #fff; border: none; border-radius: 10px;
+      width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center;
+      cursor: pointer; font-size: 0.82rem; flex-shrink: 0; transition: background 0.15s;
+    }
+    .smp-icon-btn:hover { background: rgba(255,255,255,0.24); }
+    .smp-video-wrap {
+      width: 2px; height: 2px; opacity: 0.01; overflow: hidden; position: absolute; pointer-events: none;
+      border-radius: 10px;
+    }
+    #screen-music-player.show-video .smp-video-wrap {
+      position: relative; width: 100%; height: 154px; opacity: 1; pointer-events: auto;
+      margin-bottom: 8px; background: #000;
+    }
+    .smp-controls { display: flex; align-items: center; gap: 6px; }
+    .smp-play-btn {
+      background: linear-gradient(135deg, #10b981, #059669); color: #fff; border: none;
+      border-radius: 12px; padding: 6px 11px; font-size: 0.8rem; font-weight: 700; cursor: pointer; flex-shrink: 0;
+    }
+    .smp-loop-btn {
+      background: rgba(255,255,255,0.12); color: #cbd5e1; border: none; border-radius: 10px;
+      padding: 6px 8px; font-size: 0.78rem; font-weight: 700; cursor: pointer; flex-shrink: 0;
+    }
+    .smp-loop-btn.active { background: #007aff; color: #fff; }
+    .smp-vol-slider { flex: 1; accent-color: #34d399; cursor: pointer; min-width: 60px; }
+    #screen-music-unblock-btn {
+      display: none; width: 100%; margin-top: 8px; padding: 7px 10px; border-radius: 10px;
+      border: 1px solid rgba(251, 191, 36, 0.5); background: rgba(245, 158, 11, 0.25);
+      color: #fde68a; font-size: 0.8rem; font-weight: 700; cursor: pointer;
+    }
+
+  </style>
+</head>
+<body>
+
+  <div id="qrcode-view">
+    <button type="button" id="screen-pwa-install-btn" onclick="triggerScreenPwaInstall()">📲 安裝大屏 App</button>
+    <div id="standby-clock">--:--</div>
+
+    <div class="standby-glass-card">
+      <div class="standby-qr-col">
+        <div id="qrcode"></div>
+        <div class="qr-hint">📱 手機相機掃碼立即連線</div>
+      </div>
+
+      <div class="standby-info-col">
+        <div class="standby-badge">✨ 智慧教室・免裝 App 無線投屏</div>
+        <div class="standby-title">班務大屏傳屏助手</div>
+        <div class="standby-sub">請使用手機掃描左側 QR Code，或在遙控端輸入下方配對碼</div>
+
+        <div class="pin-box">
+          <div>
+            <div class="pin-label">大屏連線配對碼 (PIN)</div>
+            <div class="pin-code" id="pin-display">------</div>
+          </div>
+          <button type="button" class="copy-link-btn" onclick="copyMobileConnectUrl()">📋 複製連結</button>
+        </div>
+
+        <div id="standby-lock-bar" class="standby-lock-bar">
+          <span id="standby-lock-text">🔓 待配對（首位掃碼後將自動開啟鎖定模式）</span>
+          <button type="button" id="standby-unlock-btn" class="screen-unlock-btn" style="display:none;" onclick="unlockFromScreen()">🔓 解除鎖定</button>
+        </div>
+
+        <div class="standby-features">
+          <div class="standby-feat-item">🌐 雙向網頁與簡報推送</div>
+          <div class="standby-feat-item">🖼️ 照片 / PDF 縮放標註</div>
+          <div class="standby-feat-item">🎥 手機實物相機投影</div>
+          <div class="standby-feat-item">📁 雙向 P2P 多檔快傳</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="standby-footer">
+      Design by <a href="https://huahua-tools-portal.vercel.app" target="_blank" rel="noopener noreferrer">華爸的數位魔法</a>
+    </div>
+  </div>
+
+  <iframe id="iframe-view" src="about:blank" allowfullscreen allow="fullscreen; autoplay; clipboard-write; encrypted-media; picture-in-picture"></iframe>
+
+  <!-- 🌟 照片與 PDF 展示全螢幕縮放層 -->
+  <div id="media-viewport">
+    <div id="zoom-layer">
+      <img id="photo-view" src="" alt="推送的照片/PDF">
+      <canvas id="annotation-canvas"></canvas>
+    </div>
+  </div>
+
+  <div id="video-container">
+    <div class="live-badge" id="stream-type-tag">🔴 實況傳輸中</div>
+    <video id="remote-video" autoplay playsinline controls></video>
+  </div>
+
+  <!-- 🌟 橡皮擦範圍圓形虛線指示器 -->
+  <div id="eraser-range-indicator" aria-hidden="true">
+    <svg viewBox="0 0 100 100">
+      <circle cx="50" cy="50" r="48" fill="rgba(255, 255, 255, 0.14)" stroke="rgba(15, 23, 42, 0.78)" stroke-width="5" stroke-dasharray="10 7" vector-effect="non-scaling-stroke" />
+      <circle cx="50" cy="50" r="48" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-dasharray="10 7" vector-effect="non-scaling-stroke" />
+      <circle cx="50" cy="50" r="2.5" fill="#ffffff" stroke="rgba(15, 23, 42, 0.85)" stroke-width="1" />
+    </svg>
+  </div>
+
+  <!-- 🌟 大屏翻頁與輪播控制列 -->
+  <div id="screen-pager-bar">
+    <button class="screen-pager-btn" onclick="changeScreenPage(-1)">◄ 上一張/頁</button>
+    <span id="screen-page-indicator" style="color:white; font-weight:bold; font-size:1rem; min-width:90px; text-align:center;">1 / 1</span>
+    <button class="screen-pager-btn" onclick="changeScreenPage(1)">下一張/頁 ►</button>
+    <button class="screen-pager-btn" id="screen-slideshow-btn" onclick="toggleScreenSlideshow()" style="background: linear-gradient(135deg, #10b981, #059669);" title="開啟或暫停自動輪播">▶️ 輪播</button>
+  </div>
+
+  <!-- 🌟 大屏 YouTube 背景音樂懸浮播放器 -->
+  <div id="screen-music-player">
+    <div class="smp-header">
+      <div class="smp-title-wrap">
+        <div class="smp-badge" id="screen-music-badge">🎵 YouTube 背景音樂</div>
+        <div class="smp-title" id="screen-music-title">載入中...</div>
+      </div>
+      <button type="button" class="smp-icon-btn" id="screen-music-video-toggle" onclick="toggleScreenMusicVideo()" title="顯示／收合影片小窗">🎬</button>
+      <button type="button" class="smp-icon-btn" onclick="stopScreenMusic()" title="停止並關閉音樂">✖</button>
+    </div>
+    <div class="smp-video-wrap">
+      <div id="yt-music-player-mount"></div>
+    </div>
+    <div class="smp-controls">
+      <button type="button" class="smp-play-btn" id="screen-music-play-btn" onclick="toggleScreenMusicPlay()">⏸️ 暫停</button>
+      <button type="button" class="smp-loop-btn active" id="screen-music-loop-btn" onclick="toggleScreenMusicLoop()" title="單曲／清單循環">🔁</button>
+      <span style="font-size:0.8rem;">🔊</span>
+      <input type="range" id="screen-music-vol" class="smp-vol-slider" min="0" max="100" value="80" oninput="onScreenMusicVolumeInput(this.value)">
+      <span id="screen-music-vol-label" style="font-size:0.74rem; color:#cbd5e1; min-width:30px; text-align:right;">80%</span>
+    </div>
+    <button type="button" id="screen-music-unblock-btn" onclick="unblockScreenMusicAudio()">🔊 瀏覽器阻擋自動播音，點此開始播放</button>
+  </div>
+
+  <!-- 🌟 大屏標註與縮放工具列 -->
+  <div id="screen-draw-toolbar">
+  <!-- 網頁模式專用：開新視窗打開當前網頁（支援 Google Slides 等完整全螢幕） -->
+  <button class="screen-tool-btn" id="screen-open-new-win-btn" onclick="openCurrentUrlInNewWindow()" title="在新視窗開啟此網頁（支援完整全螢幕）" style="display:none; background:#34c759; border-radius:20px; padding:6px 14px;">↗️ 新視窗開啟</button>
+  <!-- 最小化時僅顯示的小按鈕 (預設顯示) -->
+  <button class="screen-tool-btn" id="screen-tb-toggle-btn" onclick="toggleScreenToolbar()" style="background:#007aff; border-radius:20px; padding:6px 14px;">✏️ 標註工具</button>
+  
+  <!-- 展開時顯示的完整工具列 (預設隱藏 display:none) -->
+  <div id="screen-tb-content" style="display: none; align-items: center; gap: 8px;">
+    <button class="screen-tool-btn" id="tb-share-url-btn" onclick="shareCurrentUrlToMobile()" title="將當前網頁推送到手機" style="background:#007aff; display:none;">📲 推送網頁給手機</button>
+    <button class="screen-tool-btn active" id="screen-draw-btn" onclick="setDrawMode()" title="畫筆標註模式">✏️ 畫筆</button>
+    <button class="screen-tool-btn" id="screen-pan-btn" onclick="togglePanMode()" title="畫面移動拖曳">🖐️ 移動</button>
+    <button class="screen-tool-btn" onclick="zoomIn()" title="放大">🔍+</button>
+    <button class="screen-tool-btn" onclick="zoomOut()" title="縮小">🔍-</button>
+    <button class="screen-tool-btn" onclick="resetZoom()" title="重設畫面">🔄</button>
+    <div class="toolbar-divider"></div>
+    <div class="screen-color-btn active" style="background:#ff3b30;" onclick="setScreenPen('#ff3b30')"></div>
+    <div class="screen-color-btn" style="background:#ff9500;" onclick="setScreenPen('#ff9500')"></div>
+    <div class="screen-color-btn" style="background:#22c55e;" onclick="setScreenPen('#22c55e')"></div>
+    <div class="screen-color-btn" style="background:#007aff;" onclick="setScreenPen('#007aff')"></div>
+    <div class="screen-color-btn" style="background:#ffffff;" onclick="setScreenPen('#ffffff')"></div>
+    <button class="screen-tool-btn" id="screen-eraser-btn" onclick="toggleScreenEraser()">🧹 橡皮擦</button>
+    <button class="screen-tool-btn" style="background:#ff3b30;" onclick="clearScreenCanvas()">🗑️ 清除筆跡</button>
+    <button class="screen-tool-btn" style="background:#555;" onclick="toggleScreenToolbar()">✖ 最小化</button>
+  </div>
+</div>
+
+  
+  <!-- 🌟 大屏左下角功能懸浮按鈕列 -->
+  <div id="screen-bottom-fab-bar" style="position: fixed; bottom: 20px; left: 20px; z-index: 1000; display: flex; gap: 10px; align-items: center;">
+    <button id="screen-ft-fab" class="screen-fab-btn" onclick="toggleScreenFtModal()" title="雙向檔案傳輸中心">
+      📁 檔案傳輸 <span id="screen-ft-badge">0</span>
+    </button>
+    <button id="screen-url-fab" class="screen-fab-btn" onclick="toggleScreenUrlModal()" title="網頁雙向推送中心">
+      🌐 網頁推送
+    </button>
+  </div>
+
+  
+  <!-- 🌟 大屏網頁雙向推送中心 Modal 視窗 -->
+  <div id="screen-url-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0, 0, 0, 0.65); z-index: 9999; backdrop-filter: blur(8px); justify-content: center; align-items: center;" onclick="handleScreenUrlBackdrop(event)">
+    <div class="screen-ft-dialog" onclick="event.stopPropagation()">
+      <div class="sft-header">
+        <h3 style="margin: 0; font-size: 1.15rem; display: flex; align-items: center; gap: 8px;">🌐 網頁雙向推送中心</h3>
+        <button class="sft-close-btn" onclick="toggleScreenUrlModal(false)">✖</button>
+      </div>
+
+      <!-- 區塊一：一鍵分享當前大屏展示的網頁至手機 / 開新視窗 -->
+      <div id="screen-current-url-section" style="border: 1px solid rgba(52, 199, 89, 0.4); border-radius: 12px; padding: 14px; background: rgba(52, 199, 89, 0.08); margin-bottom: 16px; display: none;">
+        <h4 style="margin: 0 0 6px 0; color: #34c759; font-size: 0.95rem;">📌 當前大屏正在展示網頁：</h4>
+        <div id="screen-current-url-display" style="font-size: 0.85rem; color: #ddd; word-break: break-all; margin-bottom: 10px; background: rgba(0,0,0,0.3); padding: 8px; border-radius: 6px;"></div>
+        <div style="display: flex; gap: 8px;">
+          <button class="sft-btn" style="background: #34c759; color: white; flex: 1; font-weight: bold;" onclick="openCurrentUrlInNewWindow()">↗️ 新視窗開啟</button>
+          <button class="sft-btn" style="background: #007aff; color: white; flex: 1; font-weight: bold;" onclick="shareCurrentUrlToMobile()">📲 推送至手機端</button>
+        </div>
+      </div>
+
+      <!-- 區塊二：輸入新網址推送到手機或大屏載入 -->
+      <div style="border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 12px; padding: 14px; background: rgba(255, 255, 255, 0.03);">
+        <h4 style="margin: 0 0 10px 0; color: #4dabf7; font-size: 0.95rem;">🔗 輸入網址進行雙向推送：</h4>
+        
+        <label style="font-size: 0.8rem; color: #aaa; display: block; margin-bottom: 4px;">網址 (網頁連結或 YouTube)：</label>
+        <input type="url" id="screen-push-url-input" placeholder="例如：https://example.com" style="width: 100%; padding: 10px; border: 1px solid #444; border-radius: 8px; background: #2c2c2e; color: #fff; font-size: 0.9rem; margin-bottom: 10px; box-sizing: border-box;">
+
+        <label style="font-size: 0.8rem; color: #aaa; display: block; margin-bottom: 4px;">網頁備註名稱（選填）：</label>
+        <input type="text" id="screen-push-name-input" placeholder="例如：英語講義 / 線上作答卷" style="width: 100%; padding: 10px; border: 1px solid #444; border-radius: 8px; background: #2c2c2e; color: #fff; font-size: 0.9rem; margin-bottom: 14px; box-sizing: border-box;">
+
+        <div style="display: flex; gap: 8px;">
+          <button class="sft-btn sft-primary-btn" style="flex: 1;" onclick="pushUrlFromScreenToMobile()">📲 推送至手機端</button>
+          <button class="sft-btn sft-action-btn" style="flex: 1; background: #5856d6;" onclick="loadUrlOnScreenDirectly()">📺 在大屏全螢幕載入</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 🌟 大屏即時接收 Toast 提示 -->
+  <div id="screen-ft-toast" onclick="toggleScreenFtModal(true)"></div>
+
+  <!-- 🌟 大屏檔案傳輸中心 Modal 視窗 -->
+  <div id="screen-ft-modal" onclick="handleScreenFtBackdrop(event)">
+    <div class="screen-ft-dialog" onclick="event.stopPropagation()">
+      <div class="sft-header">
+        <h3 style="margin:0; font-size:1.15rem; display:flex; align-items:center; gap:8px;">📁 雙向檔案傳輸中心</h3>
+        <button class="sft-close-btn" onclick="toggleScreenFtModal(false)">✖</button>
+      </div>
+
+      <!-- 限制與說明 -->
+      <div style="background: rgba(0, 122, 255, 0.15); border: 1px solid rgba(0, 122, 255, 0.4); border-radius: 10px; padding: 12px; margin-bottom: 14px; font-size: 0.85rem; color: #d0e7ff; line-height: 1.5;">
+        <div style="font-weight: bold; margin-bottom: 5px; color:#fff;">📋 傳輸檔案限制與說明：</div>
+        <div>• <strong>⚡ 雙向傳輸</strong>：支援大屏與手機相互傳送任意檔案（文件、圖片、影片、ZIP等）。</div>
+        <div>• <strong>🚀 直連加密</strong>：使用 WebRTC P2P 高速通道，檔案不經過雲端儲存，保障安全。</div>
+        <div>• <strong>⚠️ 檔案大小限制</strong>：
+          <span style="display:block; padding-left:10px;">- 單檔建議 <strong>100 MB</strong> 內</span>
+          <span style="display:block; padding-left:10px;">- 單次多檔總容量建議 <strong>300 MB</strong> 內（避免瀏覽器快取溢出）</span>
+        </div>
+      </div>
+
+      <!-- 通道狀態 -->
+      <div style="display:flex; justify-content:space-between; align-items:center; background:rgba(255,255,255,0.06); padding:8px 12px; border-radius:8px; margin-bottom:14px; font-size:0.85rem;">
+        <span>手機連線通道：<strong id="screen-ft-status-text" style="color:#aaa;">🟡 待命中 (等待手機連線)</strong></span>
+        <span id="screen-ft-speed" style="color:#007aff; font-size:0.8rem;"></span>
+      </div>
+
+      <!-- 區塊一：大屏傳送至手機 -->
+      <div style="border: 1px dashed rgba(0,122,255,0.5); border-radius: 10px; padding: 14px; background: rgba(0,122,255,0.05); margin-bottom: 14px;">
+        <h4 style="margin:0 0 8px 0; color:#4dabf7;">📤 傳送檔案至手機 (支援多檔)</h4>
+        <input type="file" id="screen-ft-input" multiple style="display: none;" onchange="handleScreenFilesSelect(this.files)">
+        <div style="display: flex; gap: 8px;">
+          <button class="sft-btn sft-action-btn" type="button" onclick="document.getElementById('screen-ft-input').click()" style="flex:1;">📂 選擇檔案 (支援多選)</button>
+          <button class="sft-btn sft-primary-btn" id="screen-send-btn" type="button" onclick="sendScreenFiles()" style="flex:1;" disabled>🚀 開始傳送</button>
+        </div>
+
+        <div id="screen-selected-box" style="display:none; margin-top:10px;">
+          <div style="display:flex; justify-content:space-between; font-size:0.85rem; color:#aaa; margin-bottom:6px;">
+            <span id="screen-selected-summary">已選擇 0 個檔案</span>
+            <span style="color:#ff3b30; cursor:pointer; text-decoration:underline;" onclick="clearScreenSelectedFiles()">清空選擇</span>
+          </div>
+          <div id="screen-selected-list" class="sft-file-list" style="max-height:130px; overflow-y:auto;"></div>
+        </div>
+
+        <div id="screen-send-progress-box" style="display:none; margin-top:10px;">
+          <div id="screen-send-status-text" style="font-size:0.85rem; color:#4dabf7; font-weight:bold; margin-bottom:4px;">發送中...</div>
+          <div class="sft-progress-wrap">
+            <div id="screen-send-bar" class="sft-progress-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 區塊二：來自手機的檔案 -->
+      <div style="border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 14px; background: rgba(255,255,255,0.03);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <h4 style="margin:0; color:#34c759;">📥 來自手機的檔案</h4>
+          <div style="display:flex; gap:6px;">
+            <button id="screen-download-all-btn" onclick="downloadAllScreenReceived()" style="display:none; padding:4px 10px; font-size:0.75rem; background:#34c759; color:white; border:none; border-radius:6px; cursor:pointer; font-weight:bold;">📦 全部下載</button>
+            <button onclick="clearScreenReceivedFiles()" style="padding:4px 10px; font-size:0.75rem; background:#48484a; color:white; border:none; border-radius:6px; cursor:pointer;">清空</button>
+          </div>
+        </div>
+
+        <div id="screen-recv-progress-box" style="display:none; margin-bottom:10px;">
+          <div id="screen-recv-status-text" style="font-size:0.85rem; color:#34c759; font-weight:bold; margin-bottom:4px;">正在接收檔案...</div>
+          <div class="sft-progress-wrap">
+            <div id="screen-recv-bar" class="sft-progress-fill" style="background:#34c759;"></div>
+          </div>
+        </div>
+
+        <div id="screen-received-list" class="sft-file-list" style="max-height:180px; overflow-y:auto;">
+          <p style="color:#777; font-size:0.85rem; text-align:center; margin:14px 0;">目前尚無接收到的檔案</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <button id="screen-lock-pill" type="button" onclick="unlockFromScreen()" title="大屏鎖定狀態（點擊可解除鎖定並重設主控權限）">🔒 鎖定中</button>
+  <button id="reset-btn" onclick="resetScreen()">結束並返回待機</button>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getDatabase, ref, onValue, set, push, onChildAdded, remove, off, update, runTransaction } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+    // 🌟 直接引入獨立設定檔
+    import { firebaseConfig } from "./firebase-config.js";
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    const urlParams = new URLSearchParams(window.location.search);
+    let screenId = urlParams.get('id') || Math.floor(100000 + Math.random() * 900000).toString();
+    window.history.replaceState(null, '', `?id=${screenId}`);
+
+    const screenLockRef = ref(db, 'screenLocks/' + screenId);
+    let screenLockState = { exists: true, locked: false, ownerId: null, lockEpoch: 1 };
+
+    function isSenderAuthorized(payload) {
+      if (!screenLockState || !screenLockState.locked || !screenLockState.ownerId) return true;
+      if (!payload) return false;
+      return payload.senderId === screenLockState.ownerId || payload.senderId === 'screen_host';
+    }
+
+    function updateScreenLockUI() {
+      const standbyBar = document.getElementById('standby-lock-bar');
+      const standbyText = document.getElementById('standby-lock-text');
+      const standbyBtn = document.getElementById('standby-unlock-btn');
+      const lockPill = document.getElementById('screen-lock-pill');
+      const inStandby = document.getElementById('qrcode-view').style.display !== 'none';
+
+      const isLockedWithOwner = !!(screenLockState.locked && screenLockState.ownerId);
+      const isOpenWithOwner = !!(!screenLockState.locked && screenLockState.ownerId);
+
+      if (standbyBar && standbyText && standbyBtn) {
+        standbyBar.classList.toggle('is-locked', isLockedWithOwner);
+        standbyBar.classList.toggle('is-unlocked', isOpenWithOwner);
+        if (isLockedWithOwner) {
+          standbyText.innerText = '🔒 已鎖定（僅主控端可操控；其他手機仍可唯讀接收大屏網址）';
+          standbyBtn.style.display = 'inline-block';
+        } else if (isOpenWithOwner) {
+          standbyText.innerText = '🔓 開放連線模式（允許其他裝置推送與切換）';
+          standbyBtn.style.display = 'none';
+        } else {
+          standbyText.innerText = '🔓 待配對（首位掃碼後將自動開啟鎖定模式）';
+          standbyBtn.style.display = 'none';
+        }
+      }
+
+      if (lockPill) {
+        lockPill.style.display = inStandby ? 'none' : 'flex';
+        lockPill.classList.toggle('is-locked', isLockedWithOwner);
+        lockPill.innerText = isLockedWithOwner ? '🔒 鎖定中' : '🔓 開放中';
+      }
+    }
+
+    runTransaction(screenLockRef, (cur) => {
+      if (cur === null || !cur.exists) {
+        return { exists: true, locked: false, ownerId: null, lockEpoch: 1, createdAt: Date.now() };
+      }
+      return cur;
+    }).catch(err => console.warn('初始化鎖定狀態失敗:', err));
+
+    onValue(screenLockRef, (snap) => {
+      const val = snap.val();
+      if (val && val.exists) {
+        screenLockState = val;
+      } else {
+        screenLockState = { exists: true, locked: false, ownerId: null, lockEpoch: 1 };
+      }
+      updateScreenLockUI();
+    });
+
+    window.unlockFromScreen = function() {
+      if (!screenLockState.locked || !screenLockState.ownerId) {
+        showScreenFtToast('ℹ️ 目前未處於鎖定狀態，任何裝置皆可連線');
+        return;
+      }
+      if (!confirm('確定要在大屏端解除鎖定並重設主控權限嗎？\n解除後，下一位掃碼或連線的手機將取得主控權並重新進入鎖定模式。')) {
+        return;
+      }
+      runTransaction(screenLockRef, (cur) => ({
+        exists: true,
+        locked: false,
+        ownerId: null,
+        lockEpoch: ((cur && cur.lockEpoch) || 1) + 1,
+        updatedAt: Date.now()
+      })).then(() => {
+        showScreenFtToast('🔓 已解除鎖定，等待新主控端連線配對');
+      });
+    };
+
+    document.getElementById('pin-display').innerText = screenId;
+    const mobileUrl = `${window.location.origin}/mobile.html?id=${screenId}`;
+    new QRCode(document.getElementById("qrcode"), { text: mobileUrl, width: 196, height: 196 });
+
+    window.copyMobileConnectUrl = function() {
+      navigator.clipboard.writeText(mobileUrl).then(() => {
+        showScreenFtToast('✅ 已複製手機遙控連線網址！');
+      }).catch(() => {
+        prompt('請複製此手機遙控網址：', mobileUrl);
+      });
+    };
+
+    function updateStandbyClock() {
+      const clockEl = document.getElementById('standby-clock');
+      if (!clockEl) return;
+      const now = new Date();
+      const days = ['日', '一', '二', '三', '四', '五', '六'];
+      const dateStr = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')} (${days[now.getDay()]})`;
+      const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      clockEl.innerText = `${dateStr}  ${timeStr}`;
+    }
+    updateStandbyClock();
+    setInterval(updateStandbyClock, 15000);
+
+    const canvas = document.getElementById('annotation-canvas');
+    const ctx = canvas.getContext('2d');
+    const canvasDpr = Math.min(Math.max(window.devicePixelRatio || 1, 2), 2.5);
+    let localDrawHistory = [];
+    let currentPhotoRatio = null;
+    let pendingRemoteViewTransform = null;
+
+    function getContainRect(boxW, boxH, mediaRatio) {
+      if (!mediaRatio || !boxW || !boxH) return { x: 0, y: 0, w: boxW, h: boxH };
+      const boxRatio = boxW / boxH;
+      let w, h;
+      if (boxRatio > mediaRatio) {
+        h = boxH;
+        w = h * mediaRatio;
+      } else {
+        w = boxW;
+        h = w / mediaRatio;
+      }
+      return {
+        x: (boxW - w) / 2,
+        y: (boxH - h) / 2,
+        w,
+        h
+      };
+    }
+
+    function drawStroke(d) {
+      if (!d) return;
+      ctx.save();
+      ctx.beginPath();
+      const usePhotoRect = (d.coordSpace === 'photo' && currentPhotoRatio);
+      const rect = usePhotoRect
+        ? getContainRect(canvas.width, canvas.height, currentPhotoRatio)
+        : { x: 0, y: 0, w: canvas.width, h: canvas.height };
+      ctx.moveTo(rect.x + d.x0 * rect.w, rect.y + d.y0 * rect.h);
+      ctx.lineTo(rect.x + d.x1 * rect.w, rect.y + d.y1 * rect.h);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      if (d.isEraser) {
+        ctx.globalCompositeOperation = 'destination-out';
+        if (d.relSize && usePhotoRect) {
+          ctx.lineWidth = Math.max(4 * canvasDpr, d.relSize * rect.w);
+        } else {
+          ctx.lineWidth = (d.size || 22) * canvasDpr;
+        }
+      } else {
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.strokeStyle = d.color;
+        if (d.relSize && usePhotoRect) {
+          ctx.lineWidth = Math.max(1.8 * canvasDpr, d.relSize * rect.w);
+        } else {
+          const baseWidth = Math.max(d.size || 4.5, 1.8);
+          ctx.lineWidth = baseWidth * canvasDpr;
+        }
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function redrawScreenCanvas() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      localDrawHistory.forEach(drawStroke);
+    }
+
+    const photoViewEl = document.getElementById('photo-view');
+    if (photoViewEl) {
+      photoViewEl.addEventListener('load', () => {
+        if (photoViewEl.naturalWidth && photoViewEl.naturalHeight) {
+          currentPhotoRatio = photoViewEl.naturalWidth / photoViewEl.naturalHeight;
+          if (pendingRemoteViewTransform) {
+            applyRemoteViewTransform(pendingRemoteViewTransform);
+          }
+          redrawScreenCanvas();
+        }
+      });
+    }
+
+    function resizeCanvas() {
+      canvas.width = Math.round(window.innerWidth * canvasDpr);
+      canvas.height = Math.round(window.innerHeight * canvasDpr);
+      redrawScreenCanvas();
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    const screenRef = ref(db, 'screens/' + screenId);
+    let peerConnection = null;
+    let callerCandidatesRef = null;
+    let currentOfferSdp = null;
+    let iceCandidateQueue = [];
+
+    let currentPhotoIndex = 1;
+    let currentPhotoTotal = 1;
+
+    // 🌟 畫面縮放與平移變數
+    let scale = 1, translateX = 0, translateY = 0;
+    let activeMode = 'draw'; // 'draw' 或 'pan'
+    let isScreenDrawing = false, screenLastX = 0, screenLastY = 0;
+    let isPanning = false, panStartX = 0, panStartY = 0;
+    let initialPinchDist = null, initialScale = 1, pinchStartMidX = 0, pinchStartMidY = 0, pinchStartTranslateX = 0, pinchStartTranslateY = 0;
+    let isTouchMulti = false;
+    let screenColor = '#ff3b30', isScreenEraserMode = false;
+    let lastRenderedMode = '';
+    let lastRenderedContentKey = '';
+    let lastRenderedPhotoIdentity = '';
+    let lastScreenViewSyncAt = 0;
+    let screenViewSyncTimer = null;
+
+    const rtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+
+    function formatEmbedUrl(url) {
+      if (!url) return url;
+      const ytMatch = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|v\/|shorts\/))([\w-]{11})/);
+      if (ytMatch && ytMatch[1]) return `https://www.youtube.com/embed/${ytMatch[1]}?autoplay=1`;
+      return url;
+    }
+
+    function getViewportSize() {
+      const viewport = document.getElementById('media-viewport');
+      const rect = viewport ? viewport.getBoundingClientRect() : null;
+      const vw = (rect && rect.width) ? rect.width : window.innerWidth;
+      const vh = (rect && rect.height) ? rect.height : window.innerHeight;
+      return { vw, vh };
+    }
+
+    function getNormalizedViewCenter() {
+      if (scale <= 1) return { cx: 0.5, cy: 0.5 };
+      const { vw, vh } = getViewportSize();
+      const baseRect = getContainRect(vw, vh, currentPhotoRatio);
+      const iw = baseRect.w || vw;
+      const ih = baseRect.h || vh;
+      return {
+        cx: 0.5 - translateX / (iw * scale),
+        cy: 0.5 - translateY / (ih * scale)
+      };
+    }
+
+    function applyRemoteViewTransform(vt) {
+      if (!vt) return;
+      const newScale = Math.min(Math.max(1, Number(vt.scale) || 1), 8);
+      if (newScale <= 1.001) {
+        scale = 1;
+        translateX = 0;
+        translateY = 0;
+      } else {
+        const { vw, vh } = getViewportSize();
+        const baseRect = getContainRect(vw, vh, currentPhotoRatio);
+        const iw = baseRect.w || vw;
+        const ih = baseRect.h || vh;
+        const cx = typeof vt.cx === 'number' ? vt.cx : 0.5;
+        const cy = typeof vt.cy === 'number' ? vt.cy : 0.5;
+        scale = newScale;
+        translateX = -(cx - 0.5) * iw * scale;
+        translateY = -(cy - 0.5) * ih * scale;
+      }
+      updateTransform();
+    }
+
+    function syncScreenViewTransform(force = false) {
+      if (lastRenderedMode !== 'photo') return;
+      const now = Date.now();
+      const pushNow = () => {
+        lastScreenViewSyncAt = Date.now();
+        const { cx, cy } = getNormalizedViewCenter();
+        update(screenRef, {
+          viewTransform: {
+            scale: Number(scale.toFixed(4)),
+            cx: Number(cx.toFixed(5)),
+            cy: Number(cy.toFixed(5)),
+            senderId: 'screen_host',
+            updatedAt: lastScreenViewSyncAt
+          }
+        });
+      };
+      clearTimeout(screenViewSyncTimer);
+      if (force || now - lastScreenViewSyncAt >= 60) {
+        pushNow();
+      } else {
+        screenViewSyncTimer = setTimeout(pushNow, 60 - (now - lastScreenViewSyncAt));
+      }
+    }
+
+    onValue(ref(db, `screens/${screenId}/viewTransform`), (snap) => {
+      const vt = snap.val();
+      if (!vt || vt.senderId === 'screen_host') return;
+      if (!isSenderAuthorized(vt)) return;
+      pendingRemoteViewTransform = vt;
+      if (isPanning) return;
+      applyRemoteViewTransform(vt);
+    });
+
+    function updateTransform() {
+      const zoomLayer = document.getElementById('zoom-layer');
+      if (zoomLayer) {
+        zoomLayer.style.transform = `translate(${translateX}px, ${translateY}px) scale(${scale})`;
+      }
+    }
+
+    function zoomAtPoint(newScale, clientX, clientY, syncRemote = true) {
+      newScale = Math.min(Math.max(1, newScale), 8);
+      if (newScale === 1) {
+        scale = 1;
+        translateX = 0;
+        translateY = 0;
+        updateTransform();
+        if (syncRemote) syncScreenViewTransform(true);
+        return;
+      }
+      const viewport = document.getElementById('media-viewport');
+      const rect = viewport ? viewport.getBoundingClientRect() : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const dx = clientX - cx;
+      const dy = clientY - cy;
+      const ratio = newScale / scale;
+      translateX = dx - (dx - translateX) * ratio;
+      translateY = dy - (dy - translateY) * ratio;
+      scale = newScale;
+      updateTransform();
+      if (syncRemote) syncScreenViewTransform(false);
+    }
+
+    window.resetZoom = function(syncRemote = true) {
+      scale = 1; translateX = 0; translateY = 0;
+      pendingRemoteViewTransform = null;
+      updateTransform();
+      if (syncRemote) syncScreenViewTransform(true);
+    };
+
+    window.zoomIn = function() {
+      zoomAtPoint(scale * 1.25, window.innerWidth / 2, window.innerHeight / 2, true);
+    };
+
+    window.zoomOut = function() {
+      zoomAtPoint(scale / 1.25, window.innerWidth / 2, window.innerHeight / 2, true);
+    };
+
+    window.setDrawMode = function() {
+      activeMode = 'draw';
+      isScreenEraserMode = false;
+      hideEraserIndicator();
+      syncScreenCursor();
+      updateToolbarActiveUI(false);
+    };
+
+    window.togglePanMode = function() {
+      if (activeMode === 'pan') {
+        window.setDrawMode();
+      } else {
+        activeMode = 'pan';
+        hideEraserIndicator();
+        syncScreenCursor();
+        updateToolbarActiveUI(false);
+      }
+    };
+
+    // 狀態監聽（僅在模式或主要顯示內容真正改變時才切換視圖與重設縮放，避免畫筆/檔案子節點寫入時誤觸重置）
+    onValue(screenRef, async (snapshot) => {
+      const data = snapshot.val();
+      if (!data) return;
+      if (!isSenderAuthorized(data)) {
+        if (data.mode && data.mode !== 'idle') {
+          showScreenFtToast('🛡️ 鎖定模式：已攔截未授權裝置的切換');
+        }
+        return;
+      }
+
+      if (data.mode === 'url' && data.url) {
+        const urlKey = `${data.url}_${data.updatedAt || ''}`;
+        if (lastRenderedMode !== 'url' || lastRenderedContentKey !== urlKey) {
+          lastRenderedMode = 'url';
+          lastRenderedContentKey = urlKey;
+          currentPhotoRatio = null;
+          pendingRemoteViewTransform = null;
+          currentOfferSdp = null;
+          currentIframeUrl = data.url;
+          closeWebRTC(); showView('iframe');
+          document.getElementById('iframe-view').src = formatEmbedUrl(data.url);
+          document.getElementById('screen-draw-toolbar').style.display = 'flex';
+          document.getElementById('screen-pager-bar').style.display = 'none';
+          const shareBtn = document.getElementById('tb-share-url-btn');
+          if (shareBtn) shareBtn.style.display = 'inline-block';
+          const newWinBtn = document.getElementById('screen-open-new-win-btn');
+          if (newWinBtn) newWinBtn.style.display = 'inline-block';
+          showScreenFtToast(`🌐 已載入網頁：${data.url}`);
+        }
+
+      } else if (data.mode === 'photo' && data.photoUrl) {
+        const photoIdentity = `${data.photoUrl}_${data.photoIndex || 1}_${data.photoTotal || 1}`;
+        const photoKey = `${photoIdentity}_${data.updatedAt || ''}`;
+        if (lastRenderedMode !== 'photo' || lastRenderedContentKey !== photoKey) {
+          const shouldResetZoom = (lastRenderedMode !== 'photo' || lastRenderedPhotoIdentity !== photoIdentity);
+          lastRenderedMode = 'photo';
+          lastRenderedContentKey = photoKey;
+          lastRenderedPhotoIdentity = photoIdentity;
+          currentOfferSdp = null;
+          if (data.photoRatio) currentPhotoRatio = Number(data.photoRatio) || null;
+          closeWebRTC(); showView('photo');
+          const newWinBtn = document.getElementById('screen-open-new-win-btn');
+          if (newWinBtn) newWinBtn.style.display = 'none';
+          const shareBtn = document.getElementById('tb-share-url-btn');
+          if (shareBtn) shareBtn.style.display = 'none';
+          document.getElementById('photo-view').src = data.photoUrl;
+          if (shouldResetZoom) resetZoom(false); // 僅在真正換照片或換頁時重設為 100%
+
+          currentPhotoIndex = data.photoIndex || 1;
+          currentPhotoTotal = data.photoTotal || 1;
+          const subType = data.mediaSubtype === 'pdf' ? '頁' : '張';
+
+          if (currentPhotoTotal > 1) {
+            document.getElementById('screen-pager-bar').style.display = 'flex';
+            document.getElementById('screen-page-indicator').innerText = `第 ${currentPhotoIndex} / ${currentPhotoTotal} ${subType}`;
+          } else {
+            document.getElementById('screen-pager-bar').style.display = 'none';
+          }
+          document.getElementById('screen-draw-toolbar').style.display = 'flex';
+        }
+
+      } else if (data.mode === 'webrtc' && data.offer) {
+        lastRenderedMode = 'webrtc';
+        lastRenderedContentKey = data.offer.sdp || '';
+        currentPhotoRatio = null;
+        pendingRemoteViewTransform = null;
+        showView('video');
+        const newWinBtn = document.getElementById('screen-open-new-win-btn');
+        if (newWinBtn) newWinBtn.style.display = 'none';
+        const shareBtn = document.getElementById('tb-share-url-btn');
+        if (shareBtn) shareBtn.style.display = 'none';
+        const tag = document.getElementById('stream-type-tag');
+        if (data.mediaType === 'mic') tag.innerText = '🎙️ 無線麥克風廣播中';
+        else if (data.mediaType.startsWith('video-file')) tag.innerText = '🎬 手機影片播放中';
+        else tag.innerText = '🎥 無線實物鏡頭中';
+        
+        document.getElementById('screen-pager-bar').style.display = 'none';
+        document.getElementById('screen-draw-toolbar').style.display = 'flex';
+
+        if (data.offer.sdp !== currentOfferSdp) {
+          currentOfferSdp = data.offer.sdp;
+          closeWebRTC();
+          await handleWebRTCOffer(data.offer, data.mediaType);
+        }
+
+      } else if (data.mode === 'idle') {
+        if (lastRenderedMode !== 'idle') {
+          lastRenderedMode = 'idle';
+          lastRenderedContentKey = '';
+          currentOfferSdp = null;
+          resetUI();
+        }
+      }
+    });
+
+    let screenSlideshowState = { playing: false, intervalSec: 5, loop: true };
+
+    function updateScreenSlideshowBtn() {
+      const btn = document.getElementById('screen-slideshow-btn');
+      if (!btn) return;
+      if (screenSlideshowState.playing) {
+        btn.innerText = `⏸️ 暫停 (${screenSlideshowState.intervalSec || 5}s)`;
+        btn.style.background = 'linear-gradient(135deg, #f59e0b, #d97706)';
+      } else {
+        btn.innerText = '▶️ 輪播';
+        btn.style.background = 'linear-gradient(135deg, #10b981, #059669)';
+      }
+    }
+
+    onValue(ref(db, `screens/${screenId}/slideshow`), (snap) => {
+      const val = snap.val();
+      if (val && typeof val === 'object') {
+        if (!isSenderAuthorized(val)) return;
+        screenSlideshowState = {
+          playing: !!val.playing,
+          intervalSec: Number(val.intervalSec) || 5,
+          loop: val.loop !== false
+        };
+      } else {
+        screenSlideshowState = { playing: false, intervalSec: 5, loop: true };
+      }
+      updateScreenSlideshowBtn();
+    });
+
+    window.toggleScreenSlideshow = function() {
+      if (currentPhotoTotal <= 1) return;
+      const nextPlaying = !screenSlideshowState.playing;
+      update(screenRef, {
+        slideshow: {
+          playing: nextPlaying,
+          intervalSec: screenSlideshowState.intervalSec || 5,
+          loop: screenSlideshowState.loop !== false,
+          senderId: 'screen_host',
+          updatedAt: Date.now()
+        }
+      });
+    };
+
+    window.changeScreenPage = function(delta) {
+      const target = currentPhotoIndex + delta;
+      if (target >= 1 && target <= currentPhotoTotal) {
+        update(screenRef, { requestPage: target, senderId: 'screen_host' });
+      }
+    };
+
+    // 實時畫筆筆跡接收 (雙向繪製)
+    const drawEventsRef = ref(db, `screens/${screenId}/drawEvents`);
+    onChildAdded(drawEventsRef, (snapshot) => {
+      const d = snapshot.val();
+      if (d) {
+        if (!isSenderAuthorized(d)) return;
+        localDrawHistory.push(d);
+        drawStroke(d);
+      }
+    });
+
+    onValue(drawEventsRef, (snapshot) => {
+      if (!snapshot.exists()) {
+        localDrawHistory = [];
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+    });
+
+    const TOOLBAR_ERASER_SCREEN_DIA = 36;
+    const eraserIndicator = document.getElementById('eraser-range-indicator');
+    let isMultiTouchErasing = false;
+    let multiTouchEraserScreenDia = 64;
+    let eraserLastX = 0, eraserLastY = 0;
+    let pendingTouchTap = false;
+
+    function getEraserLayerSize(targetScreenDia) {
+      return Math.max(4, targetScreenDia / scale);
+    }
+
+    function showEraserIndicator(clientX, clientY, diameterPx) {
+      if (!eraserIndicator) return;
+      eraserIndicator.style.left = `${clientX}px`;
+      eraserIndicator.style.top = `${clientY}px`;
+      eraserIndicator.style.width = `${diameterPx}px`;
+      eraserIndicator.style.height = `${diameterPx}px`;
+      eraserIndicator.style.display = 'block';
+    }
+
+    function hideEraserIndicator() {
+      if (eraserIndicator) eraserIndicator.style.display = 'none';
+    }
+
+    function syncScreenCursor() {
+      canvas.style.cursor = activeMode === 'pan' ? 'grab' : (isScreenEraserMode ? 'none' : 'crosshair');
+    }
+
+    function getTouchMetrics(touches) {
+      const len = touches.length;
+      let sumX = 0, sumY = 0;
+      for (let i = 0; i < len; i++) {
+        sumX += touches[i].clientX;
+        sumY += touches[i].clientY;
+      }
+      const avgX = sumX / len;
+      const avgY = sumY / len;
+      let maxDist = 0;
+      for (let i = 0; i < len; i++) {
+        const d = Math.hypot(touches[i].clientX - avgX, touches[i].clientY - avgY);
+        if (d > maxDist) maxDist = d;
+      }
+      const spreadDia = Math.round(Math.min(Math.max(56, maxDist * 1.45), 112));
+      return { avgX, avgY, spreadDia };
+    }
+
+    function updateToolbarActiveUI(gestureErasing = false) {
+      const panBtn = document.getElementById('screen-pan-btn');
+      const drawBtn = document.getElementById('screen-draw-btn');
+      const eraserBtn = document.getElementById('screen-eraser-btn');
+      const showEraserActive = gestureErasing || (activeMode === 'draw' && isScreenEraserMode);
+
+      if (panBtn) panBtn.classList.toggle('active', !gestureErasing && activeMode === 'pan');
+      if (drawBtn) drawBtn.classList.toggle('active', !gestureErasing && activeMode === 'draw' && !isScreenEraserMode);
+      if (eraserBtn) eraserBtn.classList.toggle('active', showEraserActive);
+      updateColorBtnActive(gestureErasing);
+    }
+
+    window.setScreenPen = function(color) {
+      activeMode = 'draw';
+      isScreenEraserMode = false;
+      screenColor = color;
+      hideEraserIndicator();
+      syncScreenCursor();
+      updateToolbarActiveUI(false);
+    };
+
+    window.toggleScreenEraser = function() {
+      activeMode = 'draw';
+      isScreenEraserMode = !isScreenEraserMode;
+      if (!isScreenEraserMode) hideEraserIndicator();
+      syncScreenCursor();
+      updateToolbarActiveUI(false);
+    };
+
+    function updateColorBtnActive(gestureErasing = false) {
+      document.querySelectorAll('.screen-color-btn').forEach(b => {
+        b.classList.toggle('active', !gestureErasing && !isScreenEraserMode && activeMode === 'draw' && (b.getAttribute('onclick') || '').includes(screenColor));
+      });
+    }
+
+    window.clearScreenCanvas = function() {
+      localDrawHistory = [];
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      remove(ref(db, `screens/${screenId}/drawEvents`));
+    };
+
+    // 🌟 轉換螢幕座標至矩陣層原生畫布座標（精準支援任意縮放倍率與平移位置）
+    function getLayerCoords(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return { x: 0, y: 0 };
+      const x = ((clientX - rect.left) / rect.width) * canvas.width;
+      const y = ((clientY - rect.top) / rect.height) * canvas.height;
+      return { x, y };
+    }
+
+    function pushScreenStroke(x0, y0, x1, y1, size, isEraser) {
+      const usePhotoRect = (lastRenderedMode === 'photo' && currentPhotoRatio);
+      const rect = usePhotoRect
+        ? getContainRect(canvas.width, canvas.height, currentPhotoRatio)
+        : { x: 0, y: 0, w: canvas.width, h: canvas.height };
+      const rectCssW = rect.w / canvasDpr;
+      const relSize = isEraser
+        ? (size / Math.max(1, rectCssW))
+        : Math.max(0.0012, 0.0045 / Math.pow(scale, 0.65));
+      push(ref(db, `screens/${screenId}/drawEvents`), {
+        x0: (x0 - rect.x) / rect.w,
+        y0: (y0 - rect.y) / rect.h,
+        x1: (x1 - rect.x) / rect.w,
+        y1: (y1 - rect.y) / rect.h,
+        coordSpace: usePhotoRect ? 'photo' : 'canvas',
+        relSize: Number(relSize.toFixed(6)),
+        color: screenColor,
+        size: size,
+        isEraser: isEraser,
+        senderId: 'screen_host'
+      });
+    }
+
+    // 🌟 縮放與移動觸控/滑鼠手勢處理
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const zoomFactor = e.deltaY < 0 ? 1.15 : 0.85;
+      zoomAtPoint(scale * zoomFactor, e.clientX, e.clientY);
+      if (isScreenEraserMode && activeMode === 'draw' && !isPanning && !isMultiTouchErasing) {
+        const layerSize = getEraserLayerSize(TOOLBAR_ERASER_SCREEN_DIA);
+        showEraserIndicator(e.clientX, e.clientY, layerSize * scale);
+      }
+    }, { passive: false });
+
+    canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+    function handleScreenStart(e) {
+      if (document.getElementById('qrcode-view').style.display !== 'none') return;
+      if (e.type === 'touchstart') e.preventDefault();
+
+      // 三指以上觸控：即時切換橡皮擦並顯示圓形虛線範圍
+      if (e.touches && e.touches.length >= 3) {
+        pendingTouchTap = false;
+        isTouchMulti = true;
+        isPanning = false;
+        isScreenDrawing = false;
+        initialPinchDist = null;
+        isMultiTouchErasing = true;
+
+        const { avgX, avgY, spreadDia } = getTouchMetrics(e.touches);
+        multiTouchEraserScreenDia = spreadDia;
+        const layerSize = getEraserLayerSize(multiTouchEraserScreenDia);
+        const coords = getLayerCoords(avgX, avgY);
+        eraserLastX = coords.x;
+        eraserLastY = coords.y;
+
+        showEraserIndicator(avgX, avgY, layerSize * scale);
+        updateToolbarActiveUI(true);
+        pushScreenStroke(eraserLastX, eraserLastY, eraserLastX + 0.1, eraserLastY + 0.1, layerSize, true);
+        return;
+      }
+
+      // 觸控雙指縮放與拖曳
+      if (e.touches && e.touches.length === 2) {
+        if (isMultiTouchErasing) return;
+        pendingTouchTap = false;
+        hideEraserIndicator();
+        isTouchMulti = true;
+        isPanning = true;
+        isScreenDrawing = false;
+        const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+        const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+        pinchStartMidX = midX;
+        pinchStartMidY = midY;
+        pinchStartTranslateX = translateX;
+        pinchStartTranslateY = translateY;
+        initialPinchDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        initialScale = scale;
+        return;
+      }
+
+      // 剛結束多指手勢但尚有手指未離屏時，避免誤觸單指畫筆
+      if (isTouchMulti || isMultiTouchErasing) return;
+
+      // 切換為移動模式 / 按住滑鼠右鍵/中鍵
+      if (activeMode === 'pan' || e.button === 1 || e.button === 2) {
+        hideEraserIndicator();
+        isPanning = true;
+        isScreenDrawing = false;
+        const touch = e.touches ? e.touches[0] : e;
+        panStartX = touch.clientX - translateX;
+        panStartY = touch.clientY - translateY;
+        canvas.style.cursor = 'grabbing';
+      } else {
+        isScreenDrawing = true;
+        isPanning = false;
+        const touch = e.touches ? e.touches[0] : e;
+        const coords = getLayerCoords(touch.clientX, touch.clientY);
+        screenLastX = coords.x;
+        screenLastY = coords.y;
+
+        const eraserLayerSize = getEraserLayerSize(TOOLBAR_ERASER_SCREEN_DIA);
+        const adaptiveSize = isScreenEraserMode ? eraserLayerSize : Math.max(1.8, 4.5 / Math.pow(scale, 0.65));
+
+        if (isScreenEraserMode) {
+          showEraserIndicator(touch.clientX, touch.clientY, eraserLayerSize * scale);
+        } else {
+          hideEraserIndicator();
+        }
+
+        if (e.touches) {
+          // 觸控單點暫緩至移動或放開時寫入，避免雙指/三指手勢前落下雜點
+          pendingTouchTap = true;
+        } else {
+          pendingTouchTap = false;
+          pushScreenStroke(screenLastX, screenLastY, screenLastX + 0.1, screenLastY + 0.1, adaptiveSize, isScreenEraserMode);
+        }
+      }
+    }
+
+    function handleScreenMove(e) {
+      if (e.type === 'touchmove') e.preventDefault();
+
+      // 三指以上即時橡皮擦拖曳
+      if (e.touches && e.touches.length >= 3) {
+        const { avgX, avgY, spreadDia } = getTouchMetrics(e.touches);
+        if (!isMultiTouchErasing) {
+          pendingTouchTap = false;
+          isTouchMulti = true;
+          isPanning = false;
+          isScreenDrawing = false;
+          initialPinchDist = null;
+          isMultiTouchErasing = true;
+          multiTouchEraserScreenDia = spreadDia;
+          const initCoords = getLayerCoords(avgX, avgY);
+          eraserLastX = initCoords.x;
+          eraserLastY = initCoords.y;
+          updateToolbarActiveUI(true);
+        }
+        const layerSize = getEraserLayerSize(multiTouchEraserScreenDia);
+        const coords = getLayerCoords(avgX, avgY);
+        showEraserIndicator(avgX, avgY, layerSize * scale);
+        pushScreenStroke(eraserLastX, eraserLastY, coords.x, coords.y, layerSize, true);
+        eraserLastX = coords.x;
+        eraserLastY = coords.y;
+        return;
+      }
+
+      // 三指擦除過程中部分手指先離屏，不切換回縮放或繪圖
+      if (isMultiTouchErasing) {
+        hideEraserIndicator();
+        return;
+      }
+
+      if (isPanning) {
+        hideEraserIndicator();
+        if (e.touches && e.touches.length === 2) {
+          const currentDist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          const currentMidX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+          const currentMidY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+          if (initialPinchDist) {
+            const newScale = Math.min(Math.max(1, initialScale * (currentDist / initialPinchDist)), 8);
+            const ratio = newScale / initialScale;
+            const viewport = document.getElementById('media-viewport');
+            const rect = viewport ? viewport.getBoundingClientRect() : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+            const cx = rect.left + rect.width / 2;
+            const cy = rect.top + rect.height / 2;
+            const dx0 = pinchStartMidX - cx;
+            const dy0 = pinchStartMidY - cy;
+            const dx1 = currentMidX - cx;
+            const dy1 = currentMidY - cy;
+            scale = newScale;
+            if (scale === 1) {
+              translateX = 0;
+              translateY = 0;
+            } else {
+              translateX = dx1 - (dx0 - pinchStartTranslateX) * ratio;
+              translateY = dy1 - (dy0 - pinchStartTranslateY) * ratio;
+            }
+          }
+          updateTransform();
+          syncScreenViewTransform(false);
+        } else if (!isTouchMulti) {
+          const touch = e.touches ? e.touches[0] : e;
+          translateX = touch.clientX - panStartX;
+          translateY = touch.clientY - panStartY;
+          updateTransform();
+          syncScreenViewTransform(false);
+        }
+        return;
+      }
+
+      // 滑鼠懸停在橡皮擦模式下，即時顯示圓形虛線範圍
+      if (!e.touches && isScreenEraserMode && activeMode === 'draw' && !isTouchMulti) {
+        const layerSize = getEraserLayerSize(TOOLBAR_ERASER_SCREEN_DIA);
+        showEraserIndicator(e.clientX, e.clientY, layerSize * scale);
+      } else if (!e.touches) {
+        hideEraserIndicator();
+      }
+
+      if (!isScreenDrawing || isTouchMulti) return;
+      pendingTouchTap = false;
+      const touch = e.touches ? e.touches[0] : e;
+      const coords = getLayerCoords(touch.clientX, touch.clientY);
+      const eraserLayerSize = getEraserLayerSize(TOOLBAR_ERASER_SCREEN_DIA);
+      const adaptiveSize = isScreenEraserMode ? eraserLayerSize : Math.max(1.8, 4.5 / Math.pow(scale, 0.65));
+
+      if (isScreenEraserMode) {
+        showEraserIndicator(touch.clientX, touch.clientY, eraserLayerSize * scale);
+      }
+
+      pushScreenStroke(screenLastX, screenLastY, coords.x, coords.y, adaptiveSize, isScreenEraserMode);
+
+      screenLastX = coords.x;
+      screenLastY = coords.y;
+    }
+
+    function handleScreenEnd(e) {
+      if (e && e.type && e.type.startsWith('touch')) e.preventDefault();
+      if (e && e.touches && e.touches.length > 0) {
+        if (isMultiTouchErasing && e.touches.length < 3) {
+          hideEraserIndicator();
+        }
+        if (isPanning) syncScreenViewTransform(true);
+        pendingTouchTap = false;
+        isScreenDrawing = false;
+        isPanning = false;
+        return;
+      }
+
+      if (pendingTouchTap && !isTouchMulti && !isMultiTouchErasing && activeMode === 'draw') {
+        const eraserLayerSize = getEraserLayerSize(TOOLBAR_ERASER_SCREEN_DIA);
+        const adaptiveSize = isScreenEraserMode ? eraserLayerSize : Math.max(1.8, 4.5 / Math.pow(scale, 0.65));
+        pushScreenStroke(screenLastX, screenLastY, screenLastX + 0.1, screenLastY + 0.1, adaptiveSize, isScreenEraserMode);
+      }
+
+      const wasPanning = isPanning;
+      pendingTouchTap = false;
+      isTouchMulti = false;
+      isScreenDrawing = false;
+      isPanning = false;
+      initialPinchDist = null;
+      if (wasPanning) syncScreenViewTransform(true);
+
+      if (isMultiTouchErasing) {
+        isMultiTouchErasing = false;
+        updateToolbarActiveUI(false);
+      }
+
+      if (e && (e.type === 'mouseleave' || (e.type && e.type.startsWith('touch')))) {
+        hideEraserIndicator();
+      } else if (!isScreenEraserMode || activeMode !== 'draw') {
+        hideEraserIndicator();
+      } else if (e && typeof e.clientX === 'number') {
+        const layerSize = getEraserLayerSize(TOOLBAR_ERASER_SCREEN_DIA);
+        showEraserIndicator(e.clientX, e.clientY, layerSize * scale);
+      }
+
+      syncScreenCursor();
+    }
+
+    canvas.addEventListener('mousedown', handleScreenStart);
+    canvas.addEventListener('mousemove', handleScreenMove);
+    canvas.addEventListener('mouseup', handleScreenEnd);
+    canvas.addEventListener('mouseleave', handleScreenEnd);
+    canvas.addEventListener('touchstart', handleScreenStart, { passive: false });
+    canvas.addEventListener('touchmove', handleScreenMove, { passive: false });
+    canvas.addEventListener('touchend', handleScreenEnd, { passive: false });
+    canvas.addEventListener('touchcancel', handleScreenEnd, { passive: false });
+
+    // WebRTC P2P 連線處理
+    async function handleWebRTCOffer(offer, mediaType) {
+      peerConnection = new RTCPeerConnection(rtcConfig);
+      iceCandidateQueue = [];
+      
+      peerConnection.ontrack = (event) => {
+  const remoteVideo = document.getElementById('remote-video');
+  if (remoteVideo.srcObject !== event.streams[0]) {
+    remoteVideo.srcObject = event.streams[0];
+    
+    // 影音一律解除靜音，讓手機端自由控制 sound-track 的開啟與關閉
+    remoteVideo.muted = false; 
+    
+    remoteVideo.play().catch(err => {
+      console.warn("自動播放限制，嘗試靜音播放:", err);
+      // 若受瀏覽器 Autoplay 政策限制，備用嘗試
+      remoteVideo.muted = true;
+      remoteVideo.play();
+    });
+  }
+};
+
+      peerConnection.ondatachannel = (event) => {
+        const receiveChannel = event.channel;
+        let fileChunks = [];
+        let fileHeader = null;
+        let receivedSize = 0;
+
+        receiveChannel.binaryType = 'arraybuffer';
+        receiveChannel.onmessage = (e) => {
+          if (typeof e.data === 'string') {
+            const data = JSON.parse(e.data);
+            if (data.type === 'header') { fileHeader = data; fileChunks = []; receivedSize = 0; }
+          } else {
+            fileChunks.push(e.data);
+            receivedSize += e.data.byteLength;
+            if (fileHeader && receivedSize >= fileHeader.size) {
+              const blob = new Blob(fileChunks, { type: fileHeader.mime });
+              const videoUrl = URL.createObjectURL(blob);
+              const remoteVideo = document.getElementById('remote-video');
+              remoteVideo.srcObject = null;
+              remoteVideo.src = videoUrl;
+              remoteVideo.muted = false;
+              remoteVideo.play().catch(err => console.warn("影片播放限制:", err));
+            }
+          }
+        };
+      };
+
+      peerConnection.onicecandidate = (event) => {
+        if (event.candidate) {
+          push(ref(db, `screens/${screenId}/calleeCandidates`), event.candidate.toJSON());
+        }
+      };
+
+      await peerConnection.setRemoteDescription(new RTCSessionDescription(offer));
+
+      while (iceCandidateQueue.length > 0) {
+        const cand = iceCandidateQueue.shift();
+        await peerConnection.addIceCandidate(cand).catch(e => console.error(e));
+      }
+
+      const answer = await peerConnection.createAnswer();
+      await peerConnection.setLocalDescription(answer);
+      await update(ref(db, `screens/${screenId}`), { answer: { type: answer.type, sdp: answer.sdp } });
+
+      callerCandidatesRef = ref(db, `screens/${screenId}/callerCandidates`);
+      onChildAdded(callerCandidatesRef, (snapshot) => {
+        if (snapshot.val()) {
+          const candidate = new RTCIceCandidate(snapshot.val());
+          if (peerConnection && peerConnection.remoteDescription) {
+            peerConnection.addIceCandidate(candidate).catch(e => console.error(e));
+          } else {
+            iceCandidateQueue.push(candidate);
+          }
+        }
+      });
+    }
+
+    function closeWebRTC() {
+      if (callerCandidatesRef) { off(callerCandidatesRef); callerCandidatesRef = null; }
+      if (peerConnection) { peerConnection.close(); peerConnection = null; }
+      iceCandidateQueue = [];
+      const remoteVideo = document.getElementById('remote-video');
+      if (remoteVideo.srcObject) {
+        remoteVideo.srcObject.getTracks().forEach(track => track.stop());
+        remoteVideo.srcObject = null;
+      }
+      if (remoteVideo.src) {
+        remoteVideo.removeAttribute('src');
+        remoteVideo.load();
+      }
+    }
+
+    function showView(type) {
+      document.getElementById('qrcode-view').style.display = 'none';
+      document.getElementById('iframe-view').style.display = type === 'iframe' ? 'block' : 'none';
+      document.getElementById('media-viewport').style.display = type === 'photo' ? 'block' : 'none';
+      document.getElementById('video-container').style.display = type === 'video' ? 'block' : 'none';
+      document.getElementById('reset-btn').style.display = 'block';
+      updateScreenLockUI();
+    }
+
+    function resetUI() {
+      closeWebRTC();
+      currentOfferSdp = null;
+      lastRenderedMode = '';
+      lastRenderedContentKey = '';
+      lastRenderedPhotoIdentity = '';
+      currentPhotoRatio = null;
+      pendingRemoteViewTransform = null;
+      localDrawHistory = [];
+      isMultiTouchErasing = false;
+      isTouchMulti = false;
+      pendingTouchTap = false;
+      hideEraserIndicator();
+      resetZoom(false);
+      window.setDrawMode();
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      currentIframeUrl = '';
+      const shareBtn = document.getElementById('tb-share-url-btn');
+      if (shareBtn) shareBtn.style.display = 'none';
+      const newWinBtn = document.getElementById('screen-open-new-win-btn');
+      if (newWinBtn) newWinBtn.style.display = 'none';
+      document.getElementById('iframe-view').src = "about:blank";
+      document.getElementById('photo-view').src = "";
+      document.getElementById('iframe-view').style.display = 'none';
+      document.getElementById('media-viewport').style.display = 'none';
+      document.getElementById('video-container').style.display = 'none';
+      document.getElementById('screen-pager-bar').style.display = 'none';
+      document.getElementById('screen-draw-toolbar').style.display = 'none';
+      document.getElementById('qrcode-view').style.display = 'flex';
+      document.getElementById('reset-btn').style.display = 'none';
+      updateScreenLockUI();
+    }
+
+    window.resetScreen = function() {
+      remove(screenRef);
+      remove(screenMusicRef);
+      set(screenRef, { mode: 'idle', senderId: 'screen_host' });
+      runTransaction(screenLockRef, (cur) => ({
+        exists: true,
+        locked: false,
+        ownerId: null,
+        lockEpoch: ((cur && cur.lockEpoch) || 1) + 1,
+        updatedAt: Date.now()
+      }));
+      resetUI();
+    };
+    let isScreenTbExpanded = false;
+
+window.toggleScreenToolbar = function() {
+  isScreenTbExpanded = !isScreenTbExpanded;
+  const toggleBtn = document.getElementById('screen-tb-toggle-btn');
+  const content = document.getElementById('screen-tb-content');
+
+  if (isScreenTbExpanded) {
+    toggleBtn.style.display = 'none';
+    content.style.display = 'flex';
+  } else {
+    toggleBtn.style.display = 'inline-block';
+    content.style.display = 'none';
+  }
+};
+
+// 確保重設或切換模式時預設維持最小化
+function setToolbarToMinimized() {
+  isScreenTbExpanded = false;
+  const toggleBtn = document.getElementById('screen-tb-toggle-btn');
+  const content = document.getElementById('screen-tb-content');
+  if (toggleBtn && content) {
+    toggleBtn.style.display = 'inline-block';
+    content.style.display = 'none';
+  }
+}
+  
+    // ==========================================
+    // 📁 大屏端雙向 P2P 檔案傳輸模組 (WebRTC DataChannel)
+    // ==========================================
+    let sftPeerConnection = null;
+    let sftDataChannel = null;
+    let sftIceCandidateQueue = [];
+    let sftSelectedFiles = [];
+    let sftReceivedFiles = [];
+    let sftIncomingFile = null;
+    let sftUnreadCount = 0;
+    let sftCallerCandidatesListener = null;
+
+    function formatBytesScreen(bytes) {
+      if (bytes === 0) return '0 B';
+      const k = 1024, sizes = ['B', 'KB', 'MB', 'GB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return (bytes / Math.pow(k, i)).toFixed(1) + ' ' + sizes[i];
+    }
+
+    window.toggleScreenFtModal = function(show) {
+      const modal = document.getElementById('screen-ft-modal');
+      const shouldShow = (typeof show === 'boolean') ? show : (modal.style.display !== 'flex');
+      modal.style.display = shouldShow ? 'flex' : 'none';
+      if (shouldShow) {
+        sftUnreadCount = 0;
+        updateScreenFtBadge();
+        const toast = document.getElementById('screen-ft-toast');
+        toast.style.display = 'none';
+      }
+    };
+
+    window.handleScreenFtBackdrop = function(e) {
+      if (e.target.id === 'screen-ft-modal') {
+        toggleScreenFtModal(false);
+      }
+    };
+
+    function updateScreenFtBadge() {
+      const badge = document.getElementById('screen-ft-badge');
+      if (sftUnreadCount > 0) {
+        badge.innerText = sftUnreadCount;
+        badge.style.display = 'inline-block';
+      } else {
+        badge.style.display = 'none';
+      }
+    }
+
+    function showScreenFtToast(text) {
+      const toast = document.getElementById('screen-ft-toast');
+      toast.innerText = text;
+      toast.style.display = 'block';
+      clearTimeout(window._sftToastTimer);
+      window._sftToastTimer = setTimeout(() => {
+        toast.style.display = 'none';
+      }, 5000);
+    }
+
+    function updateScreenFtStatus(status) {
+      const el = document.getElementById('screen-ft-status-text');
+      if (!el) return;
+      if (status === 'connected') {
+        el.innerHTML = `<span style="color:#34c759;">🟢 通道已連線</span>`;
+      } else if (status === 'connecting') {
+        el.innerHTML = `<span style="color:#ff9500;">🟡 連線中...</span>`;
+      } else {
+        el.innerHTML = `<span style="color:#aaa;">⚪ 待命</span>`;
+      }
+    }
+
+    // 監聽手機端的 Offer (大屏作為 Callee)
+    function initScreenFileTransferSignaling() {
+      const offerRef = ref(db, `screens/${screenId}/fileTransfer/offer`);
+      let lastOfferTime = 0;
+      let lastOfferSdp = '';
+
+      onValue(offerRef, async (snapshot) => {
+        const val = snapshot.val();
+        if (!val || !val.sdp || (val.timestamp === lastOfferTime && val.sdp === lastOfferSdp)) return;
+        if (!isSenderAuthorized(val)) return;
+        lastOfferTime = val.timestamp || Date.now();
+        lastOfferSdp = val.sdp;
+
+        console.log("大屏端收到手機檔案傳輸 Offer:", val);
+        updateScreenFtStatus('connecting');
+
+        try {
+          if (sftCallerCandidatesListener) { off(sftCallerCandidatesListener); sftCallerCandidatesListener = null; }
+          if (sftPeerConnection) {
+            try { sftPeerConnection.close(); } catch(e){}
+            sftPeerConnection = null;
+          }
+          sftDataChannel = null;
+
+          sftPeerConnection = new RTCPeerConnection(rtcConfig);
+          sftIceCandidateQueue = [];
+
+          sftPeerConnection.oniceconnectionstatechange = () => {
+            if (!sftPeerConnection) return;
+            const st = sftPeerConnection.iceConnectionState;
+            if (st === 'failed' || st === 'closed') {
+              updateScreenFtStatus('disconnected');
+            }
+          };
+
+          sftPeerConnection.ondatachannel = (event) => {
+            console.log("大屏端收到 DataChannel:", event.channel.label);
+            sftDataChannel = event.channel;
+            setupScreenFtDataChannel(sftDataChannel);
+          };
+
+          sftPeerConnection.onicecandidate = (event) => {
+            if (event.candidate) {
+              push(ref(db, `screens/${screenId}/fileTransfer/calleeCandidates`), event.candidate.toJSON());
+            }
+          };
+
+          if (sftCallerCandidatesListener) off(sftCallerCandidatesListener);
+          sftCallerCandidatesListener = ref(db, `screens/${screenId}/fileTransfer/callerCandidates`);
+          onChildAdded(sftCallerCandidatesListener, (snap) => {
+            const candVal = snap.val();
+            if (candVal && sftPeerConnection) {
+              const cand = new RTCIceCandidate(candVal);
+              if (sftPeerConnection.remoteDescription) {
+                sftPeerConnection.addIceCandidate(cand).catch(e => console.warn(e));
+              } else {
+                sftIceCandidateQueue.push(cand);
+              }
+            }
+          });
+
+          await sftPeerConnection.setRemoteDescription(new RTCSessionDescription(val));
+          while (sftIceCandidateQueue.length > 0) {
+            const cand = sftIceCandidateQueue.shift();
+            await sftPeerConnection.addIceCandidate(cand).catch(e => console.warn(e));
+          }
+
+          const answer = await sftPeerConnection.createAnswer();
+          await sftPeerConnection.setLocalDescription(answer);
+
+          await set(ref(db, `screens/${screenId}/fileTransfer/answer`), {
+            sdp: answer.sdp,
+            type: answer.type,
+            timestamp: Date.now()
+          });
+
+        } catch (err) {
+          console.error("大屏處理檔案 Offer 失敗:", err);
+          updateScreenFtStatus('error');
+        }
+      });
+    }
+
+    function setupScreenFtDataChannel(dc) {
+      dc.binaryType = 'arraybuffer';
+
+      dc.onopen = () => {
+        updateScreenFtStatus('connected');
+        console.log("大屏端 DataChannel 已開啟！");
+        if (sftSelectedFiles.length > 0) {
+          document.getElementById('screen-send-btn').disabled = false;
+        }
+      };
+
+      dc.onclose = () => {
+        updateScreenFtStatus('disconnected');
+        console.log("大屏端 DataChannel 已關閉");
+      };
+
+      dc.onerror = (e) => console.error("大屏端 DataChannel 錯誤:", e);
+
+      // 接收來自手機的檔案
+      dc.onmessage = (event) => {
+        if (typeof event.data === 'string') {
+          try {
+            const msg = JSON.parse(event.data);
+            if (msg.type === 'file-meta') {
+              sftIncomingFile = {
+                name: msg.name,
+                size: msg.size,
+                mime: msg.mime,
+                index: msg.index,
+                total: msg.total,
+                bytes: 0,
+                chunks: []
+              };
+              showScreenRecvProgress(true, `正在接收來自手機 (${msg.index}/${msg.total})：${msg.name}`, 0);
+              showScreenFtToast(`📥 正在接收來自手機的檔案：${msg.name}...`);
+            } else if (msg.type === 'file-done') {
+              if (sftIncomingFile) {
+                const blob = new Blob(sftIncomingFile.chunks, { type: sftIncomingFile.mime || 'application/octet-stream' });
+                const item = {
+                  name: sftIncomingFile.name,
+                  size: sftIncomingFile.size,
+                  url: URL.createObjectURL(blob),
+                  time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                };
+                sftReceivedFiles.push(item);
+                sftUnreadCount++;
+                updateScreenFtBadge();
+                renderScreenReceivedFiles();
+                showScreenFtToast(`✅ 成功收到檔案：${sftIncomingFile.name} (點此開啟下載)`);
+                sftIncomingFile = null;
+              }
+            } else if (msg.type === 'batch-done') {
+              showScreenRecvProgress(false);
+              showScreenFtToast(`🎉 來自手機的 ${msg.total} 個檔案已全數接收完成！`);
+            }
+          } catch (e) {
+            console.error("大屏解析檔案訊息出錯:", e);
+          }
+        } else if (event.data instanceof ArrayBuffer) {
+          if (sftIncomingFile) {
+            sftIncomingFile.chunks.push(event.data);
+            sftIncomingFile.bytes += event.data.byteLength;
+            const pct = Math.min(100, Math.round((sftIncomingFile.bytes / sftIncomingFile.size) * 100));
+            showScreenRecvProgress(true, `接收中 (${sftIncomingFile.index}/${sftIncomingFile.total})：${sftIncomingFile.name} [${pct}%]`, pct);
+          }
+        }
+      };
+    }
+
+    function showScreenRecvProgress(show, text = '', pct = 0) {
+      const box = document.getElementById('screen-recv-progress-box');
+      const txt = document.getElementById('screen-recv-status-text');
+      const bar = document.getElementById('screen-recv-bar');
+      box.style.display = show ? 'block' : 'none';
+      if (show) {
+        txt.innerText = text;
+        bar.style.width = pct + '%';
+      }
+    }
+
+    function renderScreenReceivedFiles() {
+      const list = document.getElementById('screen-received-list');
+      const allBtn = document.getElementById('screen-download-all-btn');
+      if (sftReceivedFiles.length === 0) {
+        list.innerHTML = `<p style="color:#777; font-size:0.85rem; text-align:center; margin:14px 0;">目前尚無接收到的檔案</p>`;
+        allBtn.style.display = 'none';
+        return;
+      }
+
+      allBtn.style.display = 'inline-block';
+      list.innerHTML = sftReceivedFiles.map(f => `
+        <div class="sft-file-row">
+          <div style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:68%;">
+            <div style="font-weight:bold; overflow:hidden; text-overflow:ellipsis;">📄 ${f.name}</div>
+            <div style="font-size:0.75rem; color:#aaa;">${formatBytesScreen(f.size)} • ${f.time}</div>
+          </div>
+          <a class="sft-download-link" href="${f.url}" download="${f.name}">📥 下載</a>
+        </div>
+      `).join('');
+    }
+
+    window.downloadAllScreenReceived = function() {
+      if (sftReceivedFiles.length === 0) return;
+      sftReceivedFiles.forEach((f, idx) => {
+        setTimeout(() => {
+          const a = document.createElement('a');
+          a.href = f.url;
+          a.download = f.name;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+        }, idx * 300);
+      });
+    };
+
+    window.clearScreenReceivedFiles = function() {
+      if (confirm('確定要清空已接收的檔案清單嗎？')) {
+        sftReceivedFiles.forEach(f => URL.revokeObjectURL(f.url));
+        sftReceivedFiles = [];
+        sftUnreadCount = 0;
+        updateScreenFtBadge();
+        renderScreenReceivedFiles();
+      }
+    };
+
+    // 大屏端選擇檔案
+    window.handleScreenFilesSelect = function(files) {
+      if (!files || files.length === 0) return;
+      sftSelectedFiles = Array.from(files);
+      renderScreenSelectedFiles();
+    };
+
+    function renderScreenSelectedFiles() {
+      const box = document.getElementById('screen-selected-box');
+      const list = document.getElementById('screen-selected-list');
+      const summary = document.getElementById('screen-selected-summary');
+      const sendBtn = document.getElementById('screen-send-btn');
+
+      if (sftSelectedFiles.length === 0) {
+        box.style.display = 'none';
+        sendBtn.disabled = true;
+        return;
+      }
+
+      box.style.display = 'block';
+      sendBtn.disabled = false;
+      const totalBytes = sftSelectedFiles.reduce((acc, f) => acc + f.size, 0);
+      summary.innerText = `已選擇 ${sftSelectedFiles.length} 個檔案 (共 ${formatBytesScreen(totalBytes)})`;
+
+      list.innerHTML = sftSelectedFiles.map(f => `
+        <div class="sft-file-row">
+          <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:65%;">📄 ${f.name}</span>
+          <span style="color:#aaa; font-size:0.8rem;">${formatBytesScreen(f.size)}</span>
+        </div>
+      `).join('');
+    }
+
+    window.clearScreenSelectedFiles = function() {
+      sftSelectedFiles = [];
+      document.getElementById('screen-ft-input').value = '';
+      renderScreenSelectedFiles();
+    };
+
+    // 大屏端發送檔案至手機 (支援多檔、分塊發送與背壓控制)
+    window.sendScreenFiles = async function() {
+      if (sftSelectedFiles.length === 0) return;
+
+      const progressBox = document.getElementById('screen-send-progress-box');
+      const statusText = document.getElementById('screen-send-status-text');
+      const progressBar = document.getElementById('screen-send-bar');
+      const sendBtn = document.getElementById('screen-send-btn');
+
+      if (!sftDataChannel || sftDataChannel.readyState !== 'open') {
+        statusText.innerText = '⏳ 正在等待手機建立點對點加密通道...';
+        progressBox.style.display = 'block';
+        sendBtn.disabled = true;
+
+        // 寫入請求通知手機
+        await set(ref(db, `screens/${screenId}/fileTransfer/request`), {
+          timestamp: Date.now()
+        });
+
+        let waited = 0;
+        while ((!sftDataChannel || sftDataChannel.readyState !== 'open') && waited < 100) {
+          await new Promise(r => setTimeout(r, 100));
+          waited++;
+        }
+
+        if (!sftDataChannel || sftDataChannel.readyState !== 'open') {
+          alert('無法建立傳輸通道！請確認手機端已開啟【傳屏遙控器】並輸入相應 PIN 碼。');
+          progressBox.style.display = 'none';
+          sendBtn.disabled = false;
+          return;
+        }
+      }
+
+      sendBtn.disabled = true;
+      progressBox.style.display = 'block';
+
+      const totalFiles = sftSelectedFiles.length;
+      const totalBytes = sftSelectedFiles.reduce((acc, f) => acc + f.size, 0);
+      let sentOverallBytes = 0;
+      const CHUNK_SIZE = 64 * 1024; // 64KB
+
+      try {
+        for (let i = 0; i < totalFiles; i++) {
+          const file = sftSelectedFiles[i];
+
+          sftDataChannel.send(JSON.stringify({
+            type: 'file-meta',
+            name: file.name,
+            size: file.size,
+            mime: file.type || 'application/octet-stream',
+            index: i + 1,
+            total: totalFiles
+          }));
+
+          let offset = 0;
+          while (offset < file.size) {
+            if (sftDataChannel.bufferedAmount > 8 * 1024 * 1024) {
+              await new Promise(r => setTimeout(r, 40));
+              continue;
+            }
+
+            const slice = file.slice(offset, offset + CHUNK_SIZE);
+            const arrayBuffer = await slice.arrayBuffer();
+            sftDataChannel.send(arrayBuffer);
+
+            offset += arrayBuffer.byteLength;
+            sentOverallBytes += arrayBuffer.byteLength;
+
+            const filePct = Math.min(100, Math.round((offset / file.size) * 100));
+            const overallPct = Math.min(100, Math.round((sentOverallBytes / totalBytes) * 100));
+
+            statusText.innerText = `傳送中 (${i + 1}/${totalFiles})：${file.name} [${filePct}%]`;
+            progressBar.style.width = overallPct + '%';
+          }
+
+          sftDataChannel.send(JSON.stringify({
+            type: 'file-done',
+            name: file.name,
+            index: i + 1,
+            total: totalFiles
+          }));
+        }
+
+        sftDataChannel.send(JSON.stringify({
+          type: 'batch-done',
+          total: totalFiles
+        }));
+
+        statusText.innerText = `✅ 全部 ${totalFiles} 個檔案已全數成功傳送至手機！`;
+        progressBar.style.width = '100%';
+        setTimeout(() => {
+          clearScreenSelectedFiles();
+          progressBox.style.display = 'none';
+          sendBtn.disabled = false;
+        }, 1500);
+
+      } catch (err) {
+        console.error("大屏發送檔案出錯:", err);
+        alert('傳送過程中發生錯誤：' + err.message);
+        progressBox.style.display = 'none';
+        sendBtn.disabled = false;
+      }
+    };
+
+    // 啟動大屏檔案傳輸信令監聽
+    initScreenFileTransferSignaling();
+
+
+    // ==========================================
+    // 🌐 大屏端網頁雙向推送模組
+    // ==========================================
+    let currentIframeUrl = '';
+
+    window.toggleScreenUrlModal = function(show) {
+      const modal = document.getElementById('screen-url-modal');
+      const shouldShow = (typeof show === 'boolean') ? show : (modal.style.display !== 'flex');
+      modal.style.display = shouldShow ? 'flex' : 'none';
+
+      if (shouldShow) {
+        // 更新當前展示網頁區塊
+        const section = document.getElementById('screen-current-url-section');
+        const display = document.getElementById('screen-current-url-display');
+        if (currentIframeUrl) {
+          section.style.display = 'block';
+          display.innerText = currentIframeUrl;
+        } else {
+          section.style.display = 'none';
+        }
+      }
+    };
+
+    window.handleScreenUrlBackdrop = function(e) {
+      if (e.target.id === 'screen-url-modal') {
+        toggleScreenUrlModal(false);
+      }
+    };
+
+    // 在新視窗打開大屏當前展示的網頁（突破 iframe 全螢幕與嵌入限制）
+    window.openCurrentUrlInNewWindow = function() {
+      if (!currentIframeUrl) {
+        alert('目前大屏尚未載入任何網頁！');
+        return;
+      }
+      const win = window.open(currentIframeUrl, '_blank', 'noopener,noreferrer');
+      if (!win) {
+        alert('瀏覽器已阻擋彈出視窗，請允許此網站開啟彈出視窗後再試一次！');
+      } else {
+        toggleScreenUrlModal(false);
+      }
+    };
+
+    // 將大屏當前正在展示的網頁推送到手機端
+    window.shareCurrentUrlToMobile = async function() {
+      if (!currentIframeUrl) {
+        alert('目前大屏尚未載入任何網頁！');
+        return;
+      }
+      await set(ref(db, `screens/${screenId}/pushedUrlToMobile`), {
+        url: currentIframeUrl,
+        title: '大屏當前網頁',
+        timestamp: Date.now()
+      });
+      showScreenFtToast(`✅ 已將網頁廣播推送至所有連線手機！`);
+      toggleScreenUrlModal(false);
+    };
+
+    // 從大屏輸入網址推送到手機端
+    window.pushUrlFromScreenToMobile = async function() {
+      let url = document.getElementById('screen-push-url-input').value.trim();
+      const title = document.getElementById('screen-push-name-input').value.trim();
+      if (!url) {
+        alert('請先輸入要推送的網址！');
+        return;
+      }
+      if (!/^https?:\/\//i.test(url)) url = 'http://' + url;
+
+      await set(ref(db, `screens/${screenId}/pushedUrlToMobile`), {
+        url: url,
+        title: title || url,
+        timestamp: Date.now()
+      });
+
+      showScreenFtToast(`✅ 已將網頁廣播推送至所有連線手機！`);
+      document.getElementById('screen-push-url-input').value = '';
+      document.getElementById('screen-push-name-input').value = '';
+      toggleScreenUrlModal(false);
+    };
+
+    // 大屏端直接載入輸入的網址
+    window.loadUrlOnScreenDirectly = function() {
+      let url = document.getElementById('screen-push-url-input').value.trim();
+      if (!url) {
+        alert('請先輸入網址！');
+        return;
+      }
+      if (!/^https?:\/\//i.test(url)) url = 'http://' + url;
+
+      set(screenRef, { mode: 'url', url: url, senderId: 'screen_host', updatedAt: Date.now() });
+      toggleScreenUrlModal(false);
+      showScreenFtToast(`📺 大屏載入網頁中...`);
+    };
+
+    // ==========================================
+    // 🎵 大屏端 YouTube 背景音樂懸浮播放器
+    // ==========================================
+    const screenMusicRef = ref(db, `screenMusic/${screenId}`);
+    let ytPlayer = null;
+    let ytApiPromise = null;
+    let ytPlayerReady = false;
+    let currentMusicState = null;
+    let lastHandledMusicNonce = 0;
+    let screenMusicVolTimer = null;
+    let unblockCheckTimer = null;
+
+    function loadYouTubeIframeApi() {
+      if (window.YT && typeof window.YT.Player === 'function') {
+        return Promise.resolve();
+      }
+      if (ytApiPromise) return ytApiPromise;
+      ytApiPromise = new Promise((resolve) => {
+        const prevReady = window.onYouTubeIframeAPIReady;
+        window.onYouTubeIframeAPIReady = function() {
+          if (typeof prevReady === 'function') prevReady();
+          resolve();
+        };
+        const tag = document.createElement('script');
+        tag.src = 'https://www.youtube.com/iframe_api';
+        document.head.appendChild(tag);
+      });
+      return ytApiPromise;
+    }
+
+    function updateScreenMusicPanelUI() {
+      const panel = document.getElementById('screen-music-player');
+      const titleEl = document.getElementById('screen-music-title');
+      const badgeEl = document.getElementById('screen-music-badge');
+      const playBtn = document.getElementById('screen-music-play-btn');
+      const loopBtn = document.getElementById('screen-music-loop-btn');
+      const volSlider = document.getElementById('screen-music-vol');
+      const volLabel = document.getElementById('screen-music-vol-label');
+
+      if (!currentMusicState || !currentMusicState.active) {
+        if (panel) panel.style.display = 'none';
+        return;
+      }
+
+      if (panel) panel.style.display = 'block';
+      const isPlaying = currentMusicState.playing !== false;
+      const isLoop = currentMusicState.loop !== false;
+      const vol = typeof currentMusicState.volume === 'number' ? currentMusicState.volume : 80;
+
+      if (badgeEl) badgeEl.innerText = isPlaying ? '🎵 YouTube 背景音樂・播放中' : '⏸️ YouTube 背景音樂・已暫停';
+      if (titleEl) titleEl.innerText = currentMusicState.resolvedTitle || currentMusicState.title || currentMusicState.rawUrl || 'YouTube 音樂';
+      if (playBtn) playBtn.innerText = isPlaying ? '⏸️ 暫停' : '▶️ 播放';
+      if (loopBtn) loopBtn.classList.toggle('active', isLoop);
+      if (volSlider && document.activeElement !== volSlider) volSlider.value = vol;
+      if (volLabel) volLabel.innerText = `${vol}%`;
+    }
+
+    function scheduleAutoplayUnblockCheck() {
+      clearTimeout(unblockCheckTimer);
+      unblockCheckTimer = setTimeout(() => {
+        const unblockBtn = document.getElementById('screen-music-unblock-btn');
+        if (!unblockBtn || !ytPlayer || !ytPlayerReady || !currentMusicState || !currentMusicState.active || !currentMusicState.playing) return;
+        const st = typeof ytPlayer.getPlayerState === 'function' ? ytPlayer.getPlayerState() : -1;
+        if (st !== window.YT.PlayerState.PLAYING && st !== window.YT.PlayerState.BUFFERING) {
+          unblockBtn.style.display = 'block';
+        }
+      }, 1500);
+    }
+
+    function applyPlaybackStateToYtPlayer() {
+      if (!ytPlayer || !ytPlayerReady || !currentMusicState) return;
+      const vol = typeof currentMusicState.volume === 'number' ? currentMusicState.volume : 80;
+      const isLoop = currentMusicState.loop !== false;
+      if (typeof ytPlayer.setVolume === 'function') ytPlayer.setVolume(vol);
+      if (vol > 0 && typeof ytPlayer.isMuted === 'function' && ytPlayer.isMuted()) {
+        ytPlayer.unMute();
+      }
+      if (currentMusicState.listId && typeof ytPlayer.setLoop === 'function') {
+        ytPlayer.setLoop(isLoop);
+      }
+      const curState = typeof ytPlayer.getPlayerState === 'function' ? ytPlayer.getPlayerState() : -1;
+      if (currentMusicState.playing) {
+        if (curState !== window.YT.PlayerState.PLAYING && curState !== window.YT.PlayerState.BUFFERING) {
+          ytPlayer.playVideo();
+          scheduleAutoplayUnblockCheck();
+        }
+      } else {
+        if (curState === window.YT.PlayerState.PLAYING || curState === window.YT.PlayerState.BUFFERING) {
+          ytPlayer.pauseVideo();
+        }
+        const unblockBtn = document.getElementById('screen-music-unblock-btn');
+        if (unblockBtn) unblockBtn.style.display = 'none';
+      }
+    }
+
+    async function ensureAndLoadYtMusic(musicData) {
+      await loadYouTubeIframeApi();
+      if (!currentMusicState || !currentMusicState.active) return;
+
+      const isNewTrack = (musicData.playNonce && musicData.playNonce !== lastHandledMusicNonce);
+      if (!ytPlayer) {
+        lastHandledMusicNonce = musicData.playNonce || Date.now();
+        const playerVars = {
+          autoplay: musicData.playing !== false ? 1 : 0,
+          controls: 1,
+          rel: 0,
+          playsinline: 1,
+          origin: window.location.origin
+        };
+        if (musicData.listId) {
+          playerVars.listType = 'playlist';
+          playerVars.list = musicData.listId;
+        }
+        const opts = {
+          width: '100%',
+          height: '154',
+          playerVars: playerVars,
+          events: {
+            onReady: () => {
+              ytPlayerReady = true;
+              applyPlaybackStateToYtPlayer();
+            },
+            onStateChange: (event) => {
+              if (!window.YT || !ytPlayer) return;
+              const unblockBtn = document.getElementById('screen-music-unblock-btn');
+              if (event.data === window.YT.PlayerState.PLAYING) {
+                if (unblockBtn) unblockBtn.style.display = 'none';
+                const vData = typeof ytPlayer.getVideoData === 'function' ? ytPlayer.getVideoData() : null;
+                if (vData && vData.title && currentMusicState && !currentMusicState.customTitle) {
+                  currentMusicState.resolvedTitle = vData.title;
+                  updateScreenMusicPanelUI();
+                }
+              } else if (event.data === window.YT.PlayerState.ENDED) {
+                if (currentMusicState && currentMusicState.active && currentMusicState.loop !== false && !currentMusicState.listId) {
+                  ytPlayer.seekTo(0);
+                  ytPlayer.playVideo();
+                }
+              }
+            },
+            onError: () => {
+              showScreenFtToast('⚠️ 此 YouTube 曲目無法嵌入播放，請換一首或改用播放清單');
+            }
+          }
+        };
+        if (musicData.videoId) opts.videoId = musicData.videoId;
+        ytPlayer = new window.YT.Player('yt-music-player-mount', opts);
+      } else if (isNewTrack && ytPlayerReady) {
+        lastHandledMusicNonce = musicData.playNonce;
+        if (musicData.listId) {
+          ytPlayer.loadPlaylist({ list: musicData.listId, listType: 'playlist', index: 0 });
+        } else if (musicData.videoId) {
+          ytPlayer.loadVideoById(musicData.videoId);
+        }
+        applyPlaybackStateToYtPlayer();
+      } else if (ytPlayerReady) {
+        applyPlaybackStateToYtPlayer();
+      }
+    }
+
+    onValue(screenMusicRef, (snap) => {
+      const val = snap.val();
+      if (!val || !val.active) {
+        currentMusicState = null;
+        lastHandledMusicNonce = 0;
+        clearTimeout(unblockCheckTimer);
+        if (ytPlayer && ytPlayerReady && typeof ytPlayer.stopVideo === 'function') {
+          try { ytPlayer.stopVideo(); } catch (e) {}
+        }
+        const unblockBtn = document.getElementById('screen-music-unblock-btn');
+        if (unblockBtn) unblockBtn.style.display = 'none';
+        updateScreenMusicPanelUI();
+        return;
+      }
+      if (!isSenderAuthorized(val)) return;
+
+      const prevResolvedTitle = currentMusicState && currentMusicState.playNonce === val.playNonce
+        ? currentMusicState.resolvedTitle
+        : '';
+      currentMusicState = { ...val, resolvedTitle: prevResolvedTitle || val.title || '' };
+      updateScreenMusicPanelUI();
+      ensureAndLoadYtMusic(currentMusicState);
+    });
+
+    window.toggleScreenMusicVideo = function() {
+      const panel = document.getElementById('screen-music-player');
+      if (panel) panel.classList.toggle('show-video');
+    };
+
+    window.toggleScreenMusicPlay = function() {
+      if (!currentMusicState || !currentMusicState.active) return;
+      update(screenMusicRef, {
+        playing: !currentMusicState.playing,
+        senderId: 'screen_host',
+        updatedAt: Date.now()
+      });
+    };
+
+    window.toggleScreenMusicLoop = function() {
+      if (!currentMusicState || !currentMusicState.active) return;
+      update(screenMusicRef, {
+        loop: currentMusicState.loop === false,
+        senderId: 'screen_host',
+        updatedAt: Date.now()
+      });
+    };
+
+    window.onScreenMusicVolumeInput = function(val) {
+      const vol = Math.min(Math.max(0, Number(val) || 0), 100);
+      const label = document.getElementById('screen-music-vol-label');
+      if (label) label.innerText = `${vol}%`;
+      if (ytPlayer && ytPlayerReady) {
+        if (typeof ytPlayer.setVolume === 'function') ytPlayer.setVolume(vol);
+        if (vol > 0 && typeof ytPlayer.isMuted === 'function' && ytPlayer.isMuted()) ytPlayer.unMute();
+      }
+      if (!currentMusicState || !currentMusicState.active) return;
+      currentMusicState.volume = vol;
+      clearTimeout(screenMusicVolTimer);
+      screenMusicVolTimer = setTimeout(() => {
+        update(screenMusicRef, {
+          volume: vol,
+          senderId: 'screen_host',
+          updatedAt: Date.now()
+        });
+      }, 120);
+    };
+
+    window.unblockScreenMusicAudio = function() {
+      if (ytPlayer && ytPlayerReady) {
+        const vol = (currentMusicState && typeof currentMusicState.volume === 'number') ? currentMusicState.volume : 80;
+        if (typeof ytPlayer.unMute === 'function') ytPlayer.unMute();
+        if (typeof ytPlayer.setVolume === 'function') ytPlayer.setVolume(vol);
+        if (typeof ytPlayer.playVideo === 'function') ytPlayer.playVideo();
+      }
+      const unblockBtn = document.getElementById('screen-music-unblock-btn');
+      if (unblockBtn) unblockBtn.style.display = 'none';
+    };
+
+    window.stopScreenMusic = function() {
+      remove(screenMusicRef);
+    };
+
+    // 🌟 PWA Service Worker 註冊與安裝引導
+    (function initScreenPwa() {
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js').catch(err => console.warn('SW 註冊失敗:', err));
+        });
+      }
+
+      const installBtn = document.getElementById('screen-pwa-install-btn');
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      let deferredScreenPrompt = null;
+
+      if (!isStandalone && isIos && installBtn) {
+        installBtn.style.display = 'inline-flex';
+      }
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredScreenPrompt = e;
+        if (!isStandalone && installBtn) installBtn.style.display = 'inline-flex';
+      });
+
+      window.addEventListener('appinstalled', () => {
+        deferredScreenPrompt = null;
+        if (installBtn) installBtn.style.display = 'none';
+        showScreenFtToast('✅ 已安裝為大屏桌面應用程式！');
+      });
+
+      window.triggerScreenPwaInstall = async function() {
+        if (deferredScreenPrompt) {
+          deferredScreenPrompt.prompt();
+          const { outcome } = await deferredScreenPrompt.userChoice;
+          if (outcome === 'accepted' && installBtn) installBtn.style.display = 'none';
+          deferredScreenPrompt = null;
+        } else if (isIos) {
+          alert('iPad / iPhone 安裝步驟：\n1. 點擊瀏覽器上的「分享 ⬆️」按鈕\n2. 選擇「加入主畫面」即可全螢幕啟動！');
+        }
+      };
+    })();
+
+</script>
+</body>
+</html>

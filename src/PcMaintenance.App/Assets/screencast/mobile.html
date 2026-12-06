@@ -1,0 +1,3478 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>傳屏遙控器</title>
+  <link rel="manifest" href="./manifest-mobile.webmanifest">
+  <meta name="theme-color" content="#007aff">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="傳屏遙控器">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      padding: 12px 14px 28px;
+      background:
+        radial-gradient(circle at 10% 0%, rgba(59, 130, 246, 0.14) 0%, transparent 45%),
+        radial-gradient(circle at 90% 25%, rgba(16, 185, 129, 0.1) 0%, transparent 40%),
+        linear-gradient(180deg, #eef4ff 0%, #f5f7fb 50%, #f2f2f7 100%);
+      color: #1e293b;
+      margin: 0;
+      min-height: 100vh;
+    }
+
+    .app-shell {
+      max-width: 520px;
+      margin: 0 auto;
+    }
+
+    .top-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 4px 4px 10px;
+      gap: 8px;
+    }
+
+    .top-header-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .pwa-install-pill {
+      display: none;
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 20px;
+      border: 1px solid rgba(0, 122, 255, 0.3);
+      background: rgba(0, 122, 255, 0.12);
+      color: #007aff;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.18s;
+    }
+    .pwa-install-pill:active { transform: scale(0.95); }
+
+    .top-title {
+      font-size: 1.08rem;
+      font-weight: 800;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      letter-spacing: -0.2px;
+    }
+
+    .room-pill {
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 20px;
+      background: rgba(148, 163, 184, 0.16);
+      color: #64748b;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      transition: all 0.2s;
+    }
+    .room-pill.connected {
+      background: rgba(34, 197, 94, 0.14);
+      color: #15803d;
+      border-color: rgba(34, 197, 94, 0.3);
+    }
+    .room-pill.locked-owner {
+      background: rgba(245, 158, 11, 0.16);
+      color: #b45309;
+      border-color: rgba(245, 158, 11, 0.38);
+    }
+    .room-pill.blocked {
+      background: rgba(239, 68, 68, 0.15);
+      color: #dc2626;
+      border-color: rgba(239, 68, 68, 0.38);
+    }
+
+    .lock-control-bar {
+      display: none;
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .lock-control-bar.is-unlocked {
+      background: #f0fdf4;
+      border-color: #bbf7d0;
+    }
+    .lock-info-title {
+      font-size: 0.84rem;
+      font-weight: 800;
+      color: #92400e;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .lock-control-bar.is-unlocked .lock-info-title { color: #166534; }
+    .lock-info-sub {
+      font-size: 0.74rem;
+      color: #78350f;
+      margin-top: 2px;
+      line-height: 1.35;
+    }
+    .lock-control-bar.is-unlocked .lock-info-sub { color: #15803d; }
+
+    .lock-toggle-btn {
+      padding: 7px 12px;
+      border-radius: 10px;
+      border: none;
+      background: #f59e0b;
+      color: #fff;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      box-shadow: 0 2px 8px rgba(245, 158, 11, 0.25);
+      transition: transform 0.15s, background 0.2s;
+    }
+    .lock-control-bar.is-unlocked .lock-toggle-btn {
+      background: #0ea5e9;
+      box-shadow: 0 2px 8px rgba(14, 165, 233, 0.25);
+    }
+    .lock-toggle-btn:active { transform: scale(0.96); }
+
+    .lock-notice-box {
+      display: none;
+      margin-top: 10px;
+      padding: 11px 13px;
+      border-radius: 12px;
+      font-size: 0.82rem;
+      line-height: 1.45;
+    }
+    .lock-notice-box.blocked {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #b91c1c;
+    }
+    .lock-notice-box.guest-open {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1d4ed8;
+    }
+    .lock-notice-box.reclaim {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      color: #334155;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .controls-locked {
+      opacity: 0.42;
+      pointer-events: none;
+      user-select: none;
+      filter: grayscale(0.35);
+    }
+
+    .card {
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.95);
+      padding: 16px;
+      border-radius: 18px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.04);
+      margin-bottom: 12px;
+    }
+
+    .room-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .room-row input {
+      margin-bottom: 0;
+      flex: 1;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 700;
+      letter-spacing: 2px;
+      font-size: 1.05rem;
+    }
+
+    .compact-stop-btn {
+      padding: 11px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(239, 68, 68, 0.25);
+      background: rgba(239, 68, 68, 0.1);
+      color: #dc2626;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.18s;
+      flex-shrink: 0;
+    }
+    .compact-stop-btn:hover { background: #ef4444; color: #fff; }
+    .compact-stop-btn:active { transform: scale(0.96); }
+
+    label { font-size: 0.82rem; color: #475569; font-weight: 700; display: block; margin-bottom: 6px; }
+    input, select {
+      width: 100%; padding: 11px 13px; border: 1px solid #e2e8f0; border-radius: 12px;
+      margin-bottom: 10px; box-sizing: border-box; font-size: 0.95rem;
+      background: #f8fafc; color: #0f172a; transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+    }
+    input:focus, select:focus {
+      outline: none; border-color: #007aff; background: #fff;
+      box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.15);
+    }
+
+    /* Segmented Control 膠囊分段導覽列 */
+    .nav-tabs {
+      display: flex; gap: 3px; margin-bottom: 12px;
+      background: rgba(118, 118, 128, 0.14);
+      padding: 4px; border-radius: 14px;
+      backdrop-filter: blur(10px);
+    }
+    .tab-btn {
+      flex: 1; padding: 8px 2px; font-size: 0.76rem; border: none;
+      background: transparent; color: #475569; border-radius: 10px;
+      font-weight: 700; cursor: pointer; transition: all 0.2s ease; white-space: nowrap;
+    }
+    .tab-btn.active {
+      background: #ffffff; color: #007aff;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+
+    .slideshow-bar {
+      margin-bottom: 10px; padding: 9px 11px;
+      background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 12px;
+    }
+    .slideshow-toggle-btn {
+      padding: 6px 12px; border-radius: 10px; border: none;
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      color: #fff; font-size: 0.82rem; font-weight: 700; cursor: pointer;
+    }
+    .slideshow-toggle-btn.playing {
+      background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+    }
+
+    .music-remote-box {
+      display: none; margin-top: 14px; padding: 13px;
+      background: linear-gradient(135deg, #f0fdf4 0%, #ecfeff 100%);
+      border: 1px solid #86efac; border-radius: 14px;
+    }
+    .music-ctl-row {
+      display: flex; gap: 8px; align-items: center; margin-top: 10px;
+    }
+    .music-ctl-btn {
+      flex: 1; padding: 9px 8px; border-radius: 10px; border: none;
+      font-size: 0.84rem; font-weight: 700; color: #fff; cursor: pointer;
+    }
+    
+    .tab-content { display: none; }
+    .tab-content.active { display: block; animation: fadeInCard 0.2s ease; }
+    @keyframes fadeInCard { from { opacity: 0.6; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    
+    button.action-btn {
+      width: 100%; padding: 12px;
+      background: linear-gradient(135deg, #007aff 0%, #2563eb 100%);
+      color: white; border: none; border-radius: 12px; font-size: 0.96rem;
+      font-weight: 700; cursor: pointer; margin-top: 5px;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.22);
+      transition: transform 0.15s, box-shadow 0.15s, opacity 0.15s;
+    }
+    button.action-btn:active { transform: scale(0.985); }
+    button.action-btn:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
+    button.push-btn {
+      background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
+      box-shadow: 0 4px 12px rgba(22, 163, 74, 0.22);
+    }
+    button.stop-btn {
+      background: linear-gradient(135deg, #ff3b30 0%, #dc2626 100%);
+      box-shadow: 0 4px 12px rgba(220, 38, 38, 0.2);
+    }
+
+    #mobile-pad-viewport {
+      width: 100%; height: 340px; background-color: #0f172a;
+      border-radius: 12px; border: 1px solid #cbd5e1;
+      overflow: hidden; position: relative; touch-action: none;
+      user-select: none; -webkit-user-select: none;
+      box-shadow: inset 0 2px 6px rgba(0,0,0,0.3);
+    }
+    #mobile-zoom-layer, #fs-zoom-layer {
+      width: 100%; height: 100%; position: relative;
+      display: flex; justify-content: center; align-items: center;
+      transform-origin: center center; will-change: transform;
+      touch-action: none; user-select: none; -webkit-user-select: none;
+    }
+    #mobile-pad-img, #fs-pad-img {
+      display: none; max-width: 100%; max-height: 100%; object-fit: contain;
+      pointer-events: none; user-select: none; -webkit-user-select: none;
+    }
+    #draw-pad {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      touch-action: none; cursor: crosshair;
+    }
+    #fs-pad-viewport {
+      width: 100vw; height: 100vh; overflow: hidden; position: relative;
+      touch-action: none; user-select: none; -webkit-user-select: none;
+    }
+    #fs-draw-pad {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      touch-action: none; cursor: crosshair;
+    }
+    
+    .tool-bar { display: flex; gap: 8px; align-items: center; margin: 12px 0; flex-wrap: wrap; }
+    .color-btn { width: 30px; height: 30px; border-radius: 50%; border: 2px solid #fff; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.2); transition: transform 0.15s; }
+    .color-btn:active { transform: scale(0.9); }
+    .tool-btn { padding: 6px 13px; border-radius: 20px; border: 1px solid #cbd5e1; background: #f8fafc; color: #334155; font-size: 0.85rem; font-weight: 700; cursor: pointer; }
+    .tool-btn.active { background: #ff9500; color: white; border-color: #ff9500; }
+
+    #camera-fullscreen-overlay { display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #000; z-index: 9999; }
+    #local-preview { width: 100%; height: 100%; object-fit: cover; }
+    #live-draw-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; touch-action: none; pointer-events: none; }
+    
+    /* 懸浮列自適應與防溢出樣式 */
+    .floating-bar { 
+      position: absolute; top: 15px; left: 50%; transform: translateX(-50%); 
+      display: flex; gap: 6px; background: rgba(15, 23, 42, 0.82); padding: 7px 12px; 
+      border-radius: 30px; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255,255,255,0.18); z-index: 10001;
+      max-width: 96vw; box-sizing: border-box; align-items: center; justify-content: center;
+      overflow-x: auto; white-space: nowrap; -webkit-overflow-scrolling: touch;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    }
+    /* 隱藏懸浮列捲動條 */
+    .floating-bar::-webkit-scrollbar { display: none; }
+    .floating-bar .color-btn { 
+      width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff; 
+      cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,0.3); flex-shrink: 0; 
+    }
+    .float-btn { 
+      border: none; padding: 6px 10px; border-radius: 18px; font-size: 1.05rem; 
+      font-weight: bold; color: white; cursor: pointer; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; 
+    }
+    #mobile-eraser-ring {
+      display: none;
+      position: fixed;
+      left: 0;
+      top: 0;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 10000;
+      transform: translate(-50%, -50%);
+      box-sizing: border-box;
+    }
+    #mobile-eraser-ring svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      overflow: visible;
+    }
+
+    #progress-container { display: none; margin-top: 10px; background: #e2e8f0; border-radius: 10px; overflow: hidden; height: 10px; }
+    #progress-bar { width: 0%; height: 100%; background: linear-gradient(90deg, #22c55e, #16a34a); transition: width 0.1s; }
+
+    /* 翻頁控制列樣式 */
+    .nav-pager-box { display: none; margin-bottom: 10px; padding: 8px 10px; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 12px; text-align: center; }
+    .nav-pager-btn { padding: 7px 16px; border-radius: 8px; border: none; background: #007aff; color: white; font-weight: bold; cursor: pointer; }
+
+    /* 📁 檔案傳輸相關樣式 */
+    .ft-file-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-bottom: 1px solid #f1f5f9; font-size: 0.85rem; }
+    .ft-file-item:last-child { border-bottom: none; }
+    .ft-file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%; font-weight: 600; color: #1e293b; }
+    .ft-file-size { color: #64748b; font-size: 0.75rem; margin-left: 6px; }
+    .ft-download-btn { background: linear-gradient(135deg, #22c55e, #16a34a); color: white; border: none; padding: 5px 12px; border-radius: 8px; font-size: 0.8rem; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; font-weight: bold; }
+
+    .mobile-footer {
+      text-align: center; padding: 12px 0 18px; font-size: 0.78rem; color: #94a3b8;
+    }
+    .mobile-footer a {
+      color: #64748b; text-decoration: none; border-bottom: 1px dashed #cbd5e1;
+    }
+
+  </style>
+</head>
+<body>
+
+  <!-- 🌟 大屏網頁推送 Toast 全局彈窗提示 -->
+  <div id="mobile-toast" style="display: none; position: fixed; top: 15px; left: 50%; transform: translateX(-50%); width: 92%; max-width: 420px; background: rgba(28, 28, 30, 0.96); color: #fff; padding: 14px 16px; border-radius: 14px; z-index: 99999; backdrop-filter: blur(12px); box-shadow: 0 8px 30px rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.18); box-sizing: border-box; animation: slideDown 0.3s ease;">
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 6px;">
+      <span style="font-weight: bold; font-size: 0.95rem; color: #4ade80; display: flex; align-items: center; gap: 4px;">🌐 收到大屏推送的網頁！</span>
+      <button onclick="document.getElementById('mobile-toast').style.display='none'" style="background: none; border: none; color: #9ca3af; font-size: 1.1rem; cursor: pointer; padding: 0 4px; line-height: 1;">✖</button>
+    </div>
+    <div id="mobile-toast-text" style="font-size: 0.85rem; color: #e5e7eb; margin-bottom: 10px; word-break: break-all; max-height: 48px; overflow: hidden; line-height: 1.4;"></div>
+    <div style="display: flex; gap: 8px;">
+      <button id="mobile-toast-open-btn" style="flex: 1; padding: 8px; background: #22c55e; color: white; border: none; border-radius: 8px; font-weight: bold; font-size: 0.85rem; cursor: pointer;" onclick="openLatestIncomingUrl()">🔗 立即開啟網頁</button>
+      <button onclick="document.getElementById('mobile-toast').style.display='none'" style="padding: 8px 14px; background: #374151; color: white; border: none; border-radius: 8px; font-size: 0.85rem; cursor: pointer;">稍後</button>
+    </div>
+  </div>
+
+
+  <div class="app-shell">
+    <div class="top-header">
+      <div class="top-title">🖥️ 傳屏遙控器</div>
+      <div class="top-header-right">
+        <button type="button" id="mobile-pwa-install-btn" class="pwa-install-pill" onclick="triggerMobilePwaInstall()">📲 安裝</button>
+        <div id="room-status-pill" class="room-pill">⚪ 未輸入房間碼</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <label for="room-input">大屏房間碼 (PIN)：</label>
+      <div class="room-row">
+        <input type="text" id="room-input" placeholder="例如：839201" oninput="onRoomIdChanged()" onchange="onRoomIdChanged()">
+        <button type="button" id="compact-stop-btn" class="compact-stop-btn" onclick="resetRemoteScreen()" title="結束大屏投放並返回待機">⏹️ 結束投放</button>
+      </div>
+
+      <!-- 主控端專用：鎖定模式切換列 -->
+      <div id="mobile-lock-bar" class="lock-control-bar">
+        <div>
+          <div id="mobile-lock-title" class="lock-info-title">🔒 鎖定模式（已開啟）</div>
+          <div id="mobile-lock-sub" class="lock-info-sub">僅此手機可控制，其他裝置無法連線切換</div>
+        </div>
+        <button type="button" id="mobile-lock-toggle-btn" class="lock-toggle-btn" onclick="toggleRoomLockMode()">🔓 切換開放</button>
+      </div>
+
+      <!-- 非主控端被鎖定時的提示卡片 -->
+      <div id="mobile-locked-notice" class="lock-notice-box blocked">
+        <strong>🔒 大屏目前已開啟「鎖定模式」（唯讀接收中）</strong><br>
+        已由主控端手機鎖定控制權，無法切換或推送內容至大屏；若大屏向全班廣播推送網址，您仍會即時收到並可直接開啟。
+      </div>
+
+      <!-- 開放模式下，訪客裝置的狀態提示 -->
+      <div id="mobile-guest-unlocked-notice" class="lock-notice-box guest-open">
+        <strong>🔓 目前為開放連線模式</strong>：主控端已允許其他裝置連線推送內容至此大屏。
+      </div>
+
+      <!-- 大屏端曾返回待機／解除鎖定時的重新配對按鈕 -->
+      <div id="mobile-reclaim-bar" class="lock-notice-box reclaim">
+        <span>🔓 大屏目前已解除鎖定並待機中</span>
+        <button type="button" class="lock-toggle-btn" style="background:#007aff;" onclick="claimRoomControl()">🔒 取得主控並鎖定</button>
+      </div>
+    </div>
+
+    <!-- 🌟 接收自大屏的網頁推送卡片（鎖定模式下仍保持可點擊開啟） -->
+    <div id="incoming-url-box" class="card" style="padding: 13px 15px; background: rgba(240, 253, 244, 0.95); border: 1px solid #86efac; display: none;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+        <span style="font-weight: bold; color: #15803d; font-size: 0.92rem; display: flex; align-items: center; gap: 4px;">
+          🌐 來自大屏的網頁推送
+        </span>
+        <span id="incoming-url-time" style="font-size: 0.75rem; color: #6b7280;"></span>
+      </div>
+      <div id="incoming-url-title" style="font-size: 0.9rem; font-weight: bold; color: #1f2937; margin-bottom: 4px; word-break: break-all;"></div>
+      <div id="incoming-url-link" style="font-size: 0.8rem; color: #2563eb; margin-bottom: 10px; word-break: break-all;"></div>
+      <div style="display: flex; gap: 8px;">
+        <button type="button" class="action-btn push-btn" style="flex: 1; padding: 8px; font-size: 0.85rem; margin-top: 0;" onclick="openLatestIncomingUrl()">🔗 開啟網頁</button>
+        <button type="button" class="action-btn" style="flex: 1; padding: 8px; font-size: 0.85rem; margin-top: 0; background: #64748b; box-shadow: none;" onclick="copyLatestIncomingUrl()">📋 複製連結</button>
+      </div>
+    </div>
+
+    <div class="nav-tabs">
+      <button class="tab-btn active" onclick="switchTab('url-tab', this)">🌐 網址</button>
+      <button class="tab-btn" id="cam-tab-btn" onclick="switchTab('camera-tab', this)">🎥 媒體</button>
+      <button class="tab-btn" id="draw-tab-btn" onclick="switchTab('draw-tab', this)">✏️ 畫筆</button>
+      <button class="tab-btn" id="music-tab-btn" onclick="switchTab('music-tab', this)">🎵 音樂</button>
+      <button class="tab-btn" id="file-tab-btn" onclick="switchTab('file-tab', this)">📁 傳檔</button>
+    </div>
+
+    <!-- 1. 網址推送頁籤 -->
+    <div id="url-tab" class="tab-content active card">
+      <label for="url-input">貼上網址或 YouTube 連結：</label>
+      <input type="url" id="url-input" placeholder="example.com 或 https://example.com">
+
+      <label for="url-name-input">網址自訂名稱（選填）：</label>
+      <input type="text" id="url-name-input" placeholder="例如：英語課影片 / 課表">
+
+      <label for="history-select">歷史推送紀錄：</label>
+      <select id="history-select" onchange="selectHistory(this.value)">
+        <option value="">-- 點擊選擇過往歷史網址 --</option>
+      </select>
+
+      <button class="action-btn" onclick="sendUrl()">推送至大屏</button>
+      <button style="width:100%; background:none; border:none; color:#8e8e93; font-size:0.75rem; margin-top:8px; cursor:pointer;" onclick="clearHistory()">清空歷史紀錄</button>
+    </div>
+
+    <!-- 2. 媒體與鏡頭頁籤 -->
+    <div id="camera-tab" class="tab-content card">
+      <label>媒體推送方式：</label>
+
+      <button class="action-btn" style="background: #5856d6; margin-bottom: 8px;" onclick="document.getElementById('gallery-input').click()">🖼️ 選擇照片（可複選多張相片）</button>
+      <input type="file" id="gallery-input" accept="image/*" multiple style="display:none;" onchange="handleGallerySelect(event)">
+
+      <button class="action-btn" style="background: #e0245e; margin-bottom: 8px; margin-top: 8px;" onclick="document.getElementById('pdf-input').click()">📄 選擇 PDF 文件推送到大屏</button>
+      <input type="file" id="pdf-input" accept="application/pdf" style="display:none;" onchange="handlePdfSelect(event)">
+
+      <button class="action-btn" style="background: #ff9500; margin-bottom: 8px; margin-top: 8px;" onclick="document.getElementById('video-file-input').click()">🎬 選擇手機影片檔推送到大屏</button>
+      <input type="file" id="video-file-input" accept="video/*" style="display:none;" onchange="handleVideoFileSelect(event)">
+      
+      <div id="progress-container"><div id="progress-bar"></div></div>
+      <p id="upload-status" style="font-size:0.8rem; color:#007aff; text-align:center; display:none; margin-top:4px;"></p>
+
+      <p style="font-size: 0.8rem; color: #8e8e93; text-align: center; margin: 10px 0;">— 或 —</p>
+
+      <button id="cam-start-btn" class="action-btn push-btn" onclick="startWebRTC('camera')">🎥 開啟手機全螢幕實時鏡頭</button>
+    </div>
+
+    <!-- 3. 畫筆標註頁籤 (🌟 已將照片/PDF 翻頁按鈕改移至此處) -->
+    <div id="draw-tab" class="tab-content card">
+      <label id="draw-status-label">在畫布上手指滑動標註，大屏同步繪製：</label>
+      <button class="action-btn" style="background: #5856d6; margin-bottom: 10px;" onclick="openDrawFullscreen()">⛶ 開啟全螢幕手繪標註</button>
+
+      <!-- 🌟 相片翻頁列 -->
+      <div id="photo-pager" class="nav-pager-box">
+        <button class="nav-pager-btn" onclick="prevPhoto()">◄ 上一張</button>
+        <span id="photo-indicator" style="margin: 0 10px; font-weight:bold; font-size:0.9rem;">1 / 1</span>
+        <button class="nav-pager-btn" onclick="nextPhoto()">下一張 ►</button>
+      </div>
+
+      <!-- 🌟 PDF 頁數翻頁列 -->
+      <div id="pdf-pager" class="nav-pager-box">
+        <button class="nav-pager-btn" onclick="prevPdfPage()">◄ 上一頁</button>
+        <span id="pdf-indicator" style="margin: 0 10px; font-weight:bold; font-size:0.9rem;">第 1 / 1 頁</span>
+        <button class="nav-pager-btn" onclick="nextPdfPage()">下一頁 ►</button>
+      </div>
+
+      <!-- 🌟 照片 / PDF 自動輪播控制列 -->
+      <div id="slideshow-control-bar" class="slideshow-bar" style="display: none;">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+          <button type="button" id="mobile-slideshow-btn" class="slideshow-toggle-btn" onclick="toggleSlideshow()">▶️ 自動輪播</button>
+          <div style="display: flex; align-items: center; gap: 5px; font-size: 0.82rem; color: #334155;">
+            <span>間隔</span>
+            <select id="slideshow-interval-select" onchange="onSlideshowSettingChanged()" style="width: auto; margin: 0; padding: 5px 8px; font-size: 0.82rem; border-radius: 8px;">
+              <option value="3">3 秒</option>
+              <option value="5" selected>5 秒</option>
+              <option value="8">8 秒</option>
+              <option value="10">10 秒</option>
+              <option value="15">15 秒</option>
+              <option value="30">30 秒</option>
+            </select>
+          </div>
+          <label style="display: inline-flex; align-items: center; gap: 4px; margin: 0; font-size: 0.8rem; cursor: pointer;">
+            <input type="checkbox" id="slideshow-loop-checkbox" checked onchange="onSlideshowSettingChanged()" style="width: auto; margin: 0;">
+            🔁 循環
+          </label>
+        </div>
+      </div>
+
+      <div id="mobile-pad-viewport">
+        <div id="mobile-zoom-layer">
+          <img id="mobile-pad-img" src="" alt="" draggable="false">
+          <canvas id="draw-pad"></canvas>
+        </div>
+      </div>
+      
+      <div class="tool-bar">
+        <div class="color-btn" style="background:#ff3b30;" onclick="selectPen('#ff3b30')"></div>
+        <div class="color-btn" style="background:#ff9500;" onclick="selectPen('#ff9500')"></div>
+        <div class="color-btn" style="background:#22c55e;" onclick="selectPen('#22c55e')"></div>
+        <div class="color-btn" style="background:#007aff;" onclick="selectPen('#007aff')"></div>
+        <div class="color-btn" style="background:#ffffff;" onclick="selectPen('#ffffff')"></div>
+        <button class="tool-btn" id="eraser-btn" onclick="toggleEraser()">🧽 橡皮擦</button>
+        <button class="tool-btn" id="mobile-pan-btn" onclick="toggleMobilePanMode()" title="畫面移動">🖐️ 移動</button>
+        <button class="tool-btn" onclick="mobileZoomIn()" title="放大並同步大屏">🔍+</button>
+        <button class="tool-btn" onclick="mobileZoomOut()" title="縮小並同步大屏">🔍-</button>
+        <button class="tool-btn" onclick="mobileResetZoom()" title="重設 100% 並同步大屏">🔄</button>
+      </div>
+
+      <div style="display: flex; gap: 8px;">
+        <button class="action-btn stop-btn" style="flex: 1;" onclick="clearCanvas()">🧹 清除畫筆筆蹟</button>
+        <button class="action-btn" style="flex: 1; background:#8e8e93;" onclick="clearPhotoBackground()">🗑️ 移除背景照片</button>
+      </div>
+    </div>
+
+    <!-- 4. YouTube 背景音樂頁籤 -->
+    <div id="music-tab" class="tab-content card">
+      <label for="music-url-input">貼上 YouTube / YouTube Music 歌曲或播放清單連結：</label>
+      <input type="url" id="music-url-input" placeholder="例如：https://youtu.be/... 或播放清單連結">
+
+      <label for="music-name-input">音樂名稱（選填）：</label>
+      <input type="text" id="music-name-input" placeholder="例如：早自習輕音樂 / 下課歌單">
+
+      <label for="music-history-select">歷史音樂清單：</label>
+      <select id="music-history-select" onchange="selectMusicHistory(this.value)">
+        <option value="">-- 點擊選擇過往播放過的音樂 --</option>
+      </select>
+
+      <button type="button" class="action-btn push-btn" onclick="playYoutubeMusicOnScreen()">🎵 在大屏背景播放音樂</button>
+      <button type="button" style="width:100%; background:none; border:none; color:#8e8e93; font-size:0.75rem; margin-top:8px; cursor:pointer;" onclick="clearMusicHistory()">清空歷史音樂紀錄</button>
+      <p style="font-size:0.76rem; color:#64748b; margin:8px 0 0; line-height:1.45;">
+        💡 背景音樂會在大屏左下角以迷你播放器運作，可同時搭配「待機 QR 畫面」、「照片／PDF 輪播」或「網頁瀏覽」播放而不被覆蓋。
+      </p>
+
+      <!-- 正在播放時的即時遠端遙控面板 -->
+      <div id="mobile-music-remote" class="music-remote-box">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <span id="mobile-music-status-badge" style="font-size:0.78rem; font-weight:800; color:#15803d;">▶️ 播放中</span>
+          <span id="mobile-music-loop-badge" style="font-size:0.74rem; color:#0f766e; font-weight:700;">🔁 循環開</span>
+        </div>
+        <div id="mobile-music-title" style="font-size:0.9rem; font-weight:800; color:#0f172a; margin-top:4px; word-break:break-all;"></div>
+
+        <div class="music-ctl-row">
+          <button type="button" class="music-ctl-btn" id="mobile-music-play-btn" style="background:#0ea5e9;" onclick="toggleMobileMusicPlay()">⏸️ 暫停</button>
+          <button type="button" class="music-ctl-btn" id="mobile-music-loop-btn" style="background:#10b981;" onclick="toggleMobileMusicLoop()">🔁 循環：開</button>
+          <button type="button" class="music-ctl-btn" style="background:#ef4444;" onclick="stopMobileMusic()">⏹️ 停止</button>
+        </div>
+
+        <div style="display:flex; align-items:center; gap:8px; margin-top:10px;">
+          <span style="font-size:0.82rem; font-weight:700; color:#334155;">🔊 音量</span>
+          <input type="range" id="mobile-music-vol" min="0" max="100" value="80" oninput="onMobileMusicVolumeInput(this.value)" style="flex:1; margin:0; padding:0; accent-color:#10b981;">
+          <span id="mobile-music-vol-label" style="font-size:0.8rem; font-weight:700; color:#0f172a; min-width:34px; text-align:right;">80%</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5. 檔案傳輸頁籤 (支援雙向與複數檔案傳送) -->
+    <div id="file-tab" class="tab-content card">
+      <!-- 傳輸限制與說明 -->
+      <div style="background: #eef7ff; border: 1px solid #b8daff; border-radius: 10px; padding: 12px; margin-bottom: 12px; font-size: 0.85rem; color: #004085; line-height: 1.5;">
+        <div style="font-weight: bold; margin-bottom: 6px; font-size: 0.95rem;">📋 檔案傳輸限制與注意事項：</div>
+        <div>• <strong>⚡ 雙向傳輸</strong>：支援「手機傳輸至大屏」與「大屏傳輸至手機」。</div>
+        <div>• <strong>🚀 高速直連</strong>：採用 WebRTC P2P 端對端加密傳輸，不經過第三方伺服器，安全且不限檔案格式（文件、PDF、圖片、影片、ZIP 等）。</div>
+        <div>• <strong>⚠️ 檔案大小限制</strong>：
+          <span style="display:block; padding-left:12px;">- 單一檔案建議小於 <strong>100 MB</strong></span>
+          <span style="display:block; padding-left:12px;">- 單次多檔總容量建議小於 <strong>300 MB</strong></span>
+          <span style="color: #666; font-size: 0.8rem; display:block; padding-left:12px;">（因行動裝置瀏覽器記憶體緩存限制，避免檔案過大導致網頁閃退）</span>
+        </div>
+        <div>• <strong>💡 傳送提醒</strong>：傳送時請維持本頁面在前台開啟，請勿鎖屏或切換到後台應用。</div>
+      </div>
+
+      <!-- 連線狀態欄 -->
+      <div style="display: flex; justify-content: space-between; align-items: center; background: #f8f9fa; padding: 8px 12px; border-radius: 8px; margin-bottom: 12px; font-size: 0.85rem;">
+        <span>大屏傳輸通道：<strong id="mobile-ft-status" style="color: #666;">🟡 待命中</strong></span>
+        <button type="button" onclick="ensureMobileFtConnection(true)" style="padding: 4px 10px; font-size: 0.75rem; border: 1px solid #ccc; background: white; border-radius: 6px; cursor: pointer;">手動連線</button>
+      </div>
+
+      <!-- 區塊一：手機傳至大屏 -->
+      <div style="border: 1px dashed #007aff; border-radius: 10px; padding: 12px; background: #fafcff; margin-bottom: 14px;">
+        <label style="font-weight: bold; color: #007aff; font-size: 0.95rem; margin-bottom: 6px;">📤 傳送檔案至大屏 (支援複數檔案)</label>
+        <input type="file" id="mobile-ft-input" multiple style="display: none;" onchange="handleMobileFilesSelect(this.files)">
+        <div style="display: flex; gap: 8px;">
+          <button class="action-btn" type="button" onclick="document.getElementById('mobile-ft-input').click()" style="background: #007aff; flex: 1;">📂 選擇檔案 (支援多選)</button>
+          <button class="action-btn push-btn" id="mobile-send-btn" type="button" onclick="sendMobileFiles()" style="flex: 1;" disabled>🚀 開始傳送</button>
+        </div>
+
+        <!-- 選取檔案預覽與清單 -->
+        <div id="mobile-selected-files-box" style="margin-top: 10px; display: none;">
+          <div style="display: flex; justify-content: space-between; font-size: 0.85rem; color: #555; margin-bottom: 6px;">
+            <span id="mobile-selected-summary">已選擇 0 個檔案</span>
+            <span style="color: #ff3b30; cursor: pointer; text-decoration: underline;" onclick="clearMobileSelectedFiles()">清空選擇</span>
+          </div>
+          <div id="mobile-selected-files-list" style="max-height: 140px; overflow-y: auto; background: white; border: 1px solid #eee; border-radius: 8px; padding: 6px;"></div>
+        </div>
+
+        <!-- 傳送進度條 -->
+        <div id="mobile-send-progress-box" style="display: none; margin-top: 10px;">
+          <div id="mobile-send-status-text" style="font-size: 0.85rem; color: #007aff; font-weight: bold; margin-bottom: 4px;">準備發送中...</div>
+          <div style="background: #e5e5ea; border-radius: 8px; overflow: hidden; height: 10px;">
+            <div id="mobile-send-bar" style="width: 0%; height: 100%; background: #007aff; transition: width 0.1s;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 區塊二：接收自大屏的檔案 -->
+      <div style="border: 1px solid #e5e5ea; border-radius: 10px; padding: 12px; background: white;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+          <label style="font-weight: bold; color: #34c759; font-size: 0.95rem; margin: 0;">📥 接收自大屏的檔案</label>
+          <div style="display: flex; gap: 6px;">
+            <button id="mobile-download-all-btn" onclick="downloadAllMobileReceived()" style="display: none; padding: 4px 8px; font-size: 0.75rem; background: #34c759; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold;">📦 全部下載</button>
+            <button onclick="clearMobileReceivedFiles()" style="padding: 4px 8px; font-size: 0.75rem; background: #8e8e93; color: white; border: none; border-radius: 6px; cursor: pointer;">清空</button>
+          </div>
+        </div>
+
+        <!-- 接收進度條 -->
+        <div id="mobile-recv-progress-box" style="display: none; margin-bottom: 8px;">
+          <div id="mobile-recv-status-text" style="font-size: 0.85rem; color: #34c759; font-weight: bold; margin-bottom: 4px;">正在接收檔案...</div>
+          <div style="background: #e5e5ea; border-radius: 8px; overflow: hidden; height: 10px;">
+            <div id="mobile-recv-bar" style="width: 0%; height: 100%; background: #34c759; transition: width 0.1s;"></div>
+          </div>
+        </div>
+
+        <!-- 已接收檔案列表 -->
+        <div id="mobile-received-files-list" style="max-height: 200px; overflow-y: auto;">
+          <p style="color: #999; font-size: 0.85rem; text-align: center; margin: 12px 0;">目前尚無接收到的檔案</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="mobile-footer">
+      Design by <a href="https://huahua-tools-portal.vercel.app" target="_blank" rel="noopener noreferrer">華爸的數位魔法</a>
+    </div>
+  </div>
+
+  <div id="camera-fullscreen-overlay">
+    <video id="local-preview" autoplay playsinline muted></video>
+    <canvas id="live-draw-canvas"></canvas>
+
+    <div class="floating-bar">
+  <button class="float-btn" style="background:#34c759;" onclick="pushSnapshotToScreen()" title="拍照推送">📷</button>
+  <button class="float-btn" id="cam-switch-btn" style="background:#5856d6;" onclick="switchCamera()" title="切換前後鏡頭">🔄</button>
+  <button class="float-btn" id="cam-mic-btn" style="background:#8e8e93;" onclick="toggleCamMic()" title="聲音傳送 (預設靜音)">🔇</button>
+  <button class="float-btn" id="cam-record-btn" style="background:#ff9500;" onclick="toggleCameraRecording()" title="邊投屏邊錄影">🔴</button>
+  <button class="float-btn" id="cam-split-btn" style="background:#17a2b8; display:none;" onclick="splitRecordingSegment()" title="儲存當前片段並開啟下一段">✂️</button>
+  <button class="float-btn" id="live-draw-btn" style="background:#007aff;" onclick="toggleLiveDraw()" title="畫筆標註">✏️</button>
+  <button class="float-btn" style="background:#ff3b30;" onclick="stopWebRTC()" title="關閉鏡頭">❌</button>
+    </div>
+
+    <div id="live-color-bar" class="tool-bar" style="display:none; position:absolute; top:75px; left:50%; transform:translateX(-50%); background:rgba(0,0,0,0.75); padding:8px 15px; border-radius:25px; z-index:10001;">
+      <div class="color-btn" style="background:#ff3b30;" onclick="selectPen('#ff3b30')"></div>
+      <div class="color-btn" style="background:#ffcc00;" onclick="selectPen('#ffcc00')"></div>
+      <div class="color-btn" style="background:#34c759;" onclick="selectPen('#34c759')"></div>
+      <div class="color-btn" style="background:#007aff;" onclick="selectPen('#007aff')"></div>
+      <div class="color-btn" style="background:#ffffff;" onclick="selectPen('#ffffff')"></div>
+      <button class="tool-btn" id="live-eraser-btn" onclick="toggleEraser()">🧹 橡皮擦</button>
+    </div>
+    </div>
+    <!-- 🌟 全螢幕手繪標註 overlay -->
+<div id="draw-fullscreen-overlay" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:#1c1c1e; z-index:9999;">
+  <div id="fs-pad-viewport">
+    <div id="fs-zoom-layer">
+      <img id="fs-pad-img" src="" alt="" draggable="false">
+      <canvas id="fs-draw-pad"></canvas>
+    </div>
+  </div>
+
+  <!-- 懸浮工具列 (包含筆觸顏色、橡皮擦、移動縮放、清除筆跡、移除背景照片、退出) -->
+ <div class="floating-bar">
+    <div class="color-btn" style="background:#ff3b30;" onclick="selectPen('#ff3b30')"></div>
+    <div class="color-btn" style="background:#ffcc00;" onclick="selectPen('#ffcc00')"></div>
+    <div class="color-btn" style="background:#34c759;" onclick="selectPen('#34c759')"></div>
+    <div class="color-btn" style="background:#007aff;" onclick="selectPen('#007aff')"></div>
+    <div class="color-btn" style="background:#ffffff;" onclick="selectPen('#ffffff')"></div>
+    <button class="float-btn" id="fs-eraser-btn" style="background:#555;" onclick="toggleEraser()" title="橡皮擦">🧽</button>
+    <button class="float-btn" id="fs-pan-btn" style="background:#555;" onclick="toggleMobilePanMode()" title="移動畫面">🖐️</button>
+    <button class="float-btn" style="background:#475569;" onclick="mobileZoomIn()" title="放大並同步大屏">🔍+</button>
+    <button class="float-btn" style="background:#475569;" onclick="mobileZoomOut()" title="縮小並同步大屏">🔍-</button>
+    <button class="float-btn" style="background:#475569;" onclick="mobileResetZoom()" title="重設 100%">🔄</button>
+    <button class="float-btn" style="background:#ff3b30;" onclick="clearCanvas()" title="清除筆跡">🧹</button>
+    <button class="float-btn" style="background:#8e8e93;" onclick="clearPhotoBackground()" title="移除背景照片">🗑️</button>
+    <button class="float-btn" style="background:#e0245e;" onclick="closeDrawFullscreen()" title="退出全螢幕">↙️</button>
+  </div>
+  </div>
+
+  <!-- 🌟 橡皮擦範圍圓形虛線指示器 -->
+  <div id="mobile-eraser-ring" aria-hidden="true">
+    <svg viewBox="0 0 100 100">
+      <circle cx="50" cy="50" r="48" fill="rgba(255, 255, 255, 0.14)" stroke="rgba(15, 23, 42, 0.78)" stroke-width="5" stroke-dasharray="10 7" vector-effect="non-scaling-stroke" />
+      <circle cx="50" cy="50" r="48" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-dasharray="10 7" vector-effect="non-scaling-stroke" />
+      <circle cx="50" cy="50" r="2.5" fill="#ffffff" stroke="rgba(15, 23, 42, 0.85)" stroke-width="1" />
+    </svg>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getDatabase, ref, set, onValue, push, onChildAdded, remove, off, update, runTransaction } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    // 🌟 直接引入獨立設定檔
+    import { firebaseConfig } from "./firebase-config.js";
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    function getOrCreateMobileClientId() {
+      let id = localStorage.getItem('screenRemoteClientId');
+      if (!id) {
+        id = (window.crypto && typeof crypto.randomUUID === 'function')
+          ? crypto.randomUUID()
+          : 'm_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
+        localStorage.setItem('screenRemoteClientId', id);
+      }
+      return id;
+    }
+    const mobileClientId = getOrCreateMobileClientId();
+
+    const urlParams = new URLSearchParams(window.location.search);
+    document.getElementById('room-input').value = urlParams.get('id') || '';
+
+    let localStream = null;
+    let peerConnection = null;
+    let dataChannel = null;
+    let calleeCandidatesRef = null;
+    let answerRef = null;
+    let requestPageRef = null;
+    let iceCandidateQueue = [];
+    let isLiveDrawing = false;
+    let isEraserMode = false;
+    let currentColor = '#ff3b30';
+
+    let photoList = [];
+    let currentPhotoIndex = 0;
+    let pdfDoc = null;
+    let currentPdfPage = 1;
+    let currentMediaSubtype = 'photo';
+
+    const rtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+
+    let currentListeningRoom = '';
+    let mobileLockRef = null;
+    let currentRoomLockState = null;
+    let autoClaimAttemptedRoom = '';
+    let activeListenersRoomId = '';
+    let activeIncomingUrlRoomId = '';
+    let mobileDrawChildRef = null;
+    let mobileDrawValRef = null;
+    let mobileViewTransformRef = null;
+    let mobileSlideshowRef = null;
+    let mobileMusicRef = null;
+    let ftReqRef = null;
+    let pushedUrlRef = null;
+    let latestIncomingUrl = null;
+    let lastHandledPushedUrlTime = 0;
+
+    function isRoomBlockedByLock() {
+      return !!(
+        currentRoomLockState &&
+        currentRoomLockState.locked &&
+        currentRoomLockState.ownerId &&
+        currentRoomLockState.ownerId !== mobileClientId
+      );
+    }
+
+    function ensureRoomAuthorized(showAlert = true) {
+      const screenId = getScreenId(showAlert);
+      if (!screenId) return false;
+      if (isRoomBlockedByLock()) {
+        if (showAlert) {
+          alert('🔒 此大屏目前處於「鎖定模式」，僅限主控端手機操作或解除鎖定後才可切換！\n（您仍可直接接收大屏推送過來的網址）');
+        }
+        return false;
+      }
+      return true;
+    }
+
+    function detachIncomingUrlListener() {
+      activeIncomingUrlRoomId = '';
+      if (pushedUrlRef) { off(pushedUrlRef); pushedUrlRef = null; }
+    }
+
+    function attachIncomingUrlListener(roomId) {
+      if (!roomId || activeIncomingUrlRoomId === roomId) return;
+      activeIncomingUrlRoomId = roomId;
+      listenToIncomingUrlsFromScreen();
+    }
+
+    function detachRoomActionListeners() {
+      activeListenersRoomId = '';
+      if (requestPageRef) { off(requestPageRef); requestPageRef = null; }
+      if (ftReqRef) { off(ftReqRef); ftReqRef = null; }
+      if (mobileDrawChildRef) { off(mobileDrawChildRef); mobileDrawChildRef = null; }
+      if (mobileDrawValRef) { off(mobileDrawValRef); mobileDrawValRef = null; }
+      if (mobileViewTransformRef) { off(mobileViewTransformRef); mobileViewTransformRef = null; }
+      if (mobileSlideshowRef) { off(mobileSlideshowRef); mobileSlideshowRef = null; }
+      if (mobileMusicRef) { off(mobileMusicRef); mobileMusicRef = null; }
+      if (typeof stopLocalSlideshowTimer === 'function') stopLocalSlideshowTimer();
+    }
+
+    function forceReleaseUnauthorizedMedia() {
+      if (typeof stopWebRTC === 'function' && localStream) {
+        stopWebRTC();
+      }
+      if (typeof closeDrawFullscreen === 'function' && typeof isDrawFullscreen !== 'undefined' && isDrawFullscreen) {
+        closeDrawFullscreen();
+      }
+      if (typeof ftAnswerListener !== 'undefined' && ftAnswerListener) { off(ftAnswerListener); ftAnswerListener = null; }
+      if (typeof ftCalleeListener !== 'undefined' && ftCalleeListener) { off(ftCalleeListener); ftCalleeListener = null; }
+      if (typeof ftPeerConnection !== 'undefined' && ftPeerConnection) {
+        try { ftPeerConnection.close(); } catch (e) {}
+        ftPeerConnection = null;
+        ftDataChannel = null;
+        if (typeof updateMobileFtStatus === 'function') updateMobileFtStatus('disconnected');
+      }
+    }
+
+    function updateMobileLockUI(roomId) {
+      const pill = document.getElementById('room-status-pill');
+      const lockBar = document.getElementById('mobile-lock-bar');
+      const lockTitle = document.getElementById('mobile-lock-title');
+      const lockSub = document.getElementById('mobile-lock-sub');
+      const lockToggleBtn = document.getElementById('mobile-lock-toggle-btn');
+      const lockedNotice = document.getElementById('mobile-locked-notice');
+      const guestNotice = document.getElementById('mobile-guest-unlocked-notice');
+      const reclaimBar = document.getElementById('mobile-reclaim-bar');
+
+      if (!roomId) {
+        if (pill) {
+          pill.className = 'room-pill';
+          pill.innerText = '⚪ 未輸入房間碼';
+        }
+        if (lockBar) lockBar.style.display = 'none';
+        if (lockedNotice) lockedNotice.style.display = 'none';
+        if (guestNotice) guestNotice.style.display = 'none';
+        if (reclaimBar) reclaimBar.style.display = 'none';
+        document.querySelectorAll('.nav-tabs, .tab-content, #compact-stop-btn').forEach(el => el.classList.remove('controls-locked'));
+        return;
+      }
+
+      if (!currentRoomLockState || !currentRoomLockState.exists) {
+        if (pill) {
+          pill.className = 'room-pill';
+          pill.innerText = roomId.length >= 6 ? `🟡 等待大屏啟動 #${roomId}` : '⚪ 請輸入完整房間碼';
+        }
+        if (lockBar) lockBar.style.display = 'none';
+        if (lockedNotice) lockedNotice.style.display = 'none';
+        if (guestNotice) guestNotice.style.display = 'none';
+        if (reclaimBar) reclaimBar.style.display = 'none';
+        document.querySelectorAll('.nav-tabs, .tab-content, #compact-stop-btn').forEach(el => el.classList.remove('controls-locked'));
+        return;
+      }
+
+      const ownerId = currentRoomLockState.ownerId;
+      const isLocked = !!currentRoomLockState.locked;
+      const isOwner = ownerId === mobileClientId;
+      const isBlocked = isLocked && !!ownerId && !isOwner;
+
+      if (pill) {
+        pill.className = 'room-pill';
+        if (isBlocked) {
+          pill.classList.add('blocked');
+          pill.innerText = `🔒 #${roomId} 唯讀收網址`;
+        } else if (isOwner && isLocked) {
+          pill.classList.add('locked-owner');
+          pill.innerText = `🔒 #${roomId} 主控鎖定`;
+        } else if (ownerId) {
+          pill.classList.add('connected');
+          pill.innerText = `🔓 #${roomId} 開放中`;
+        } else {
+          pill.classList.add('connected');
+          pill.innerText = `🟢 #${roomId} 已就緒`;
+        }
+      }
+
+      if (lockBar) {
+        if (isOwner) {
+          lockBar.style.display = 'flex';
+          lockBar.classList.toggle('is-unlocked', !isLocked);
+          if (lockTitle) lockTitle.innerText = isLocked ? '🔒 鎖定模式（已開啟）' : '🔓 開放模式（已解鎖）';
+          if (lockSub) lockSub.innerText = isLocked
+            ? '防搗蛋保護中：僅此手機可操作，其他裝置僅能接收網址'
+            : '目前已開放：允許其他裝置輸入房間碼連線與推送';
+          if (lockToggleBtn) lockToggleBtn.innerText = isLocked ? '🔓 切換開放' : '🔒 切換鎖定';
+        } else {
+          lockBar.style.display = 'none';
+        }
+      }
+
+      if (lockedNotice) lockedNotice.style.display = isBlocked ? 'block' : 'none';
+      if (guestNotice) guestNotice.style.display = (!isBlocked && !isOwner && !!ownerId && !isLocked) ? 'block' : 'none';
+      if (reclaimBar) reclaimBar.style.display = (!ownerId && autoClaimAttemptedRoom === roomId) ? 'flex' : 'none';
+
+      document.querySelectorAll('.nav-tabs, .tab-content, #compact-stop-btn').forEach(el => {
+        el.classList.toggle('controls-locked', isBlocked);
+      });
+    }
+
+    function attachAuthorizedRoomListeners(roomId) {
+      if (!roomId || activeListenersRoomId === roomId) return;
+      activeListenersRoomId = roomId;
+      listenToPageRequests();
+      listenToScreenFtRequests();
+      if (typeof listenToScreenDrawEvents === 'function') listenToScreenDrawEvents();
+      if (typeof listenToScreenViewTransform === 'function') listenToScreenViewTransform();
+      if (typeof listenToSlideshowState === 'function') listenToSlideshowState();
+      if (typeof listenToScreenMusicState === 'function') listenToScreenMusicState();
+      const fileTab = document.getElementById('file-tab');
+      if (fileTab && fileTab.classList.contains('active') && typeof ensureMobileFtConnection === 'function') {
+        ensureMobileFtConnection(false);
+      }
+    }
+
+    function claimOwnershipTransaction(roomId) {
+      const targetLockRef = ref(db, 'screenLocks/' + roomId);
+      return runTransaction(targetLockRef, (cur) => {
+        if (!cur || !cur.exists) return cur;
+        if (!cur.ownerId) {
+          return {
+            ...cur,
+            locked: true,
+            ownerId: mobileClientId,
+            claimedAt: Date.now()
+          };
+        }
+        return cur;
+      }).catch(err => console.warn('鎖定主控配對失敗:', err));
+    }
+
+    window.claimRoomControl = function() {
+      const screenId = getScreenId(true);
+      if (!screenId) return;
+      claimOwnershipTransaction(screenId);
+    };
+
+    window.toggleRoomLockMode = function() {
+      const screenId = getScreenId(true);
+      if (!screenId) return;
+      if (!currentRoomLockState || currentRoomLockState.ownerId !== mobileClientId) {
+        alert('僅限主控端手機可切換鎖定模式！');
+        return;
+      }
+      const nextLocked = !currentRoomLockState.locked;
+      update(ref(db, 'screenLocks/' + screenId), {
+        locked: nextLocked,
+        updatedAt: Date.now()
+      });
+    };
+
+    function listenToRoomLock(targetId) {
+      if (mobileLockRef) { off(mobileLockRef); mobileLockRef = null; }
+      mobileLockRef = ref(db, 'screenLocks/' + targetId);
+      onValue(mobileLockRef, (snap) => {
+        if (targetId !== currentListeningRoom) return;
+        const val = snap.val();
+        if (!val || !val.exists) {
+          currentRoomLockState = null;
+          detachRoomActionListeners();
+          detachIncomingUrlListener();
+          updateMobileLockUI(targetId);
+          return;
+        }
+
+        if (!val.ownerId && autoClaimAttemptedRoom !== targetId) {
+          autoClaimAttemptedRoom = targetId;
+          claimOwnershipTransaction(targetId);
+          return;
+        }
+
+        currentRoomLockState = val;
+        updateMobileLockUI(targetId);
+
+        // 即使大屏處於鎖定模式，仍保持唯讀接收大屏廣播推送的網址
+        attachIncomingUrlListener(targetId);
+
+        if (isRoomBlockedByLock()) {
+          detachRoomActionListeners();
+          forceReleaseUnauthorizedMedia();
+        } else {
+          attachAuthorizedRoomListeners(targetId);
+        }
+      });
+    }
+
+    window.onRoomIdChanged = function() {
+      const id = getScreenId(false);
+      if (!id) {
+        currentListeningRoom = '';
+        autoClaimAttemptedRoom = '';
+        currentRoomLockState = null;
+        lastHandledPushedUrlTime = 0;
+        if (mobileLockRef) { off(mobileLockRef); mobileLockRef = null; }
+        detachRoomActionListeners();
+        detachIncomingUrlListener();
+        updateMobileLockUI('');
+        return;
+      }
+      if (id === currentListeningRoom) return;
+      currentListeningRoom = id;
+      autoClaimAttemptedRoom = '';
+      currentRoomLockState = null;
+      lastHandledPushedUrlTime = 0;
+      detachRoomActionListeners();
+      detachIncomingUrlListener();
+      updateMobileLockUI(id);
+      listenToRoomLock(id);
+    };
+
+    // 監聽大屏傳來的翻頁要求
+    window.listenToPageRequests = function() {
+      const screenId = getScreenId(false); if (!screenId) return;
+      if (requestPageRef) off(requestPageRef);
+      
+      requestPageRef = ref(db, `screens/${screenId}/requestPage`);
+      onValue(requestPageRef, (snap) => {
+        const reqPage = snap.val();
+        if (reqPage) {
+          const skipSwitch = !!isDrawFullscreen;
+          if (currentMediaSubtype === 'photo' && reqPage !== currentPhotoIndex + 1 && photoList.length > 0) {
+            sendPhotoIndex(reqPage - 1, skipSwitch);
+            if (typeof restartSlideshowTimerIfPlaying === 'function') restartSlideshowTimerIfPlaying();
+          } else if (currentMediaSubtype === 'pdf' && reqPage !== currentPdfPage && pdfDoc) {
+            currentPdfPage = reqPage;
+            renderAndSendPdfPage(currentPdfPage, skipSwitch);
+            if (typeof restartSlideshowTimerIfPlaying === 'function') restartSlideshowTimerIfPlaying();
+          }
+        }
+      });
+    };
+
+    function switchTab(tabId, btn) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById(tabId).classList.add('active');
+      if (tabId === 'draw-tab') resizeDrawPad();
+    }
+    window.switchTab = switchTab;
+
+    function loadHistory() {
+      const history = JSON.parse(localStorage.getItem('pushedUrlHistory') || '[]');
+      const select = document.getElementById('history-select');
+      if (!select) return;
+      select.innerHTML = '<option value="">-- 點擊選擇過往歷史網址 --</option>';
+      history.forEach(item => {
+        const opt = document.createElement('option');
+        const url = typeof item === 'object' ? item.url : item;
+        const name = (typeof item === 'object' && item.name) ? item.name : url;
+        opt.value = url;
+        opt.dataset.name = (typeof item === 'object' && item.name) ? item.name : '';
+        opt.textContent = name.length > 30 ? name.substring(0, 27) + '...' : name;
+        select.appendChild(opt);
+      });
+    }
+
+    function saveToHistory(url, name) {
+      if (!url) return;
+      let history = JSON.parse(localStorage.getItem('pushedUrlHistory') || '[]');
+      history = history.filter(item => (typeof item === 'object' ? item.url : item) !== url);
+      history.unshift({ url: url, name: name || '' });
+      if (history.length > 10) history = history.slice(0, 10);
+      localStorage.setItem('pushedUrlHistory', JSON.stringify(history));
+      loadHistory();
+    }
+
+    window.selectHistory = function(url) {
+      if (url) {
+        document.getElementById('url-input').value = url;
+        const select = document.getElementById('history-select');
+        const selectedOpt = select.options[select.selectedIndex];
+        document.getElementById('url-name-input').value = (selectedOpt && selectedOpt.dataset.name) ? selectedOpt.dataset.name : '';
+      }
+    };
+
+    window.clearHistory = function() {
+      if (confirm('確定要清空手機儲存的歷史網址紀錄嗎？')) {
+        localStorage.removeItem('pushedUrlHistory');
+        document.getElementById('url-name-input').value = '';
+        document.getElementById('url-input').value = '';
+        loadHistory();
+      }
+    };
+
+    window.sendUrl = function() {
+      if (!ensureRoomAuthorized(true)) return;
+      const screenId = getScreenId(false); if (!screenId) return;
+      if (typeof stopLocalSlideshow === 'function') stopLocalSlideshow(true);
+      stopWebRTC();
+      let url = document.getElementById('url-input').value.trim();
+      const name = document.getElementById('url-name-input').value.trim();
+      if (url) {
+        if (!/^https?:\/\//i.test(url)) url = 'http://' + url;
+        saveToHistory(url, name);
+      }
+      set(ref(db, 'screens/' + screenId), { mode: 'url', url: url, senderId: mobileClientId, updatedAt: Date.now() });
+    };
+
+    // 多圖選取
+    window.handleGallerySelect = async function(e) {
+      if (!ensureRoomAuthorized(true)) { e.target.value = ''; return; }
+      const files = Array.from(e.target.files);
+      if (files.length === 0) return;
+
+      if (typeof stopLocalSlideshow === 'function') stopLocalSlideshow(true);
+      currentMediaSubtype = 'photo';
+      photoList = [];
+      currentPhotoIndex = 0;
+
+      for (const file of files) {
+        const processed = await processImageFile(file);
+        photoList.push(processed);
+      }
+
+      document.getElementById('pdf-pager').style.display = 'none';
+      document.getElementById('photo-pager').style.display = photoList.length > 1 ? 'block' : 'none';
+      if (typeof updateSlideshowBarVisibility === 'function') updateSlideshowBarVisibility();
+
+      sendPhotoIndex(0, false);
+    };
+
+    function processImageFile(file) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = function(evt) {
+          const img = new Image();
+          img.onload = function() {
+            const canvas = document.createElement('canvas');
+            let w = img.width, h = img.height, maxDim = 1280;
+            if (w > maxDim || h > maxDim) {
+              if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+              else { w = Math.round((w * maxDim) / h); h = maxDim; }
+            }
+            canvas.width = w; canvas.height = h;
+            canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+            resolve({ dataUrl: canvas.toDataURL('image/jpeg', 0.75), ratio: w / h });
+          };
+          img.src = evt.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function sendPhotoIndex(index, autoAdvance = false) {
+      if (index < 0 || index >= photoList.length) return;
+      currentPhotoIndex = index;
+      document.getElementById('photo-indicator').innerText = `${currentPhotoIndex + 1} / ${photoList.length}`;
+
+      const item = photoList[currentPhotoIndex];
+      const dataUrl = typeof item === 'string' ? item : item.dataUrl;
+      const photoRatio = (typeof item === 'object' && item.ratio) ? item.ratio : null;
+      stopWebRTC();
+      setPadBackground(dataUrl, photoRatio);
+      if (typeof mobileResetZoom === 'function') mobileResetZoom(false);
+
+      const screenId = getScreenId(false);
+      if (!ensureRoomAuthorized(true) || !screenId) return;
+      remove(ref(db, `screens/${screenId}/drawEvents`));
+      update(ref(db, 'screens/' + screenId), {
+        mode: 'photo',
+        photoUrl: dataUrl,
+        photoRatio: photoRatio || currentMobilePhotoRatio || null,
+        photoIndex: currentPhotoIndex + 1,
+        photoTotal: photoList.length,
+        mediaSubtype: 'photo',
+        requestPage: currentPhotoIndex + 1,
+        viewTransform: { scale: 1, cx: 0.5, cy: 0.5, senderId: mobileClientId, updatedAt: Date.now() },
+        senderId: mobileClientId,
+        updatedAt: Date.now()
+      }).then(() => {
+        if (!autoAdvance) document.getElementById('draw-tab-btn').click();
+      });
+    }
+
+    window.prevPhoto = function() {
+      sendPhotoIndex(currentPhotoIndex - 1, false);
+      if (typeof restartSlideshowTimerIfPlaying === 'function') restartSlideshowTimerIfPlaying();
+    };
+    window.nextPhoto = function() {
+      sendPhotoIndex(currentPhotoIndex + 1, false);
+      if (typeof restartSlideshowTimerIfPlaying === 'function') restartSlideshowTimerIfPlaying();
+    };
+
+    // PDF 文件處理
+    window.handlePdfSelect = async function(e) {
+      if (!ensureRoomAuthorized(true)) { e.target.value = ''; return; }
+      const file = e.target.files[0];
+      if (!file) return;
+
+      if (typeof stopLocalSlideshow === 'function') stopLocalSlideshow(true);
+      currentMediaSubtype = 'pdf';
+      document.getElementById('photo-pager').style.display = 'none';
+
+      const fileReader = new FileReader();
+      fileReader.onload = async function() {
+        const typedarray = new Uint8Array(this.result);
+        pdfDoc = await pdfjsLib.getDocument(typedarray).promise;
+        currentPdfPage = 1;
+        document.getElementById('pdf-pager').style.display = 'block';
+        if (typeof updateSlideshowBarVisibility === 'function') updateSlideshowBarVisibility();
+        renderAndSendPdfPage(currentPdfPage, false);
+      };
+      fileReader.readAsArrayBuffer(file);
+    };
+
+    async function renderAndSendPdfPage(pageNum, autoAdvance = false) {
+      if (!pdfDoc) return;
+      const page = await pdfDoc.getPage(pageNum);
+      const viewport = page.getViewport({ scale: 1.5 });
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+
+      await page.render({ canvasContext: ctx, viewport: viewport }).promise;
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+      const pdfRatio = canvas.width / canvas.height;
+
+      document.getElementById('pdf-indicator').innerText = `第 ${pageNum} / ${pdfDoc.numPages} 頁`;
+
+      stopWebRTC();
+      setPadBackground(dataUrl, pdfRatio);
+      if (typeof mobileResetZoom === 'function') mobileResetZoom(false);
+
+      const screenId = getScreenId(false);
+      if (!ensureRoomAuthorized(true) || !screenId) return;
+      remove(ref(db, `screens/${screenId}/drawEvents`));
+      update(ref(db, 'screens/' + screenId), {
+        mode: 'photo',
+        photoUrl: dataUrl,
+        photoRatio: pdfRatio,
+        photoIndex: pageNum,
+        photoTotal: pdfDoc.numPages,
+        mediaSubtype: 'pdf',
+        requestPage: pageNum,
+        viewTransform: { scale: 1, cx: 0.5, cy: 0.5, senderId: mobileClientId, updatedAt: Date.now() },
+        senderId: mobileClientId,
+        updatedAt: Date.now()
+      }).then(() => {
+        if (!autoAdvance) document.getElementById('draw-tab-btn').click();
+      });
+    }
+
+    window.prevPdfPage = function() {
+      if (currentPdfPage > 1) {
+        currentPdfPage--;
+        renderAndSendPdfPage(currentPdfPage, false);
+        if (typeof restartSlideshowTimerIfPlaying === 'function') restartSlideshowTimerIfPlaying();
+      }
+    };
+
+    window.nextPdfPage = function() {
+      if (pdfDoc && currentPdfPage < pdfDoc.numPages) {
+        currentPdfPage++;
+        renderAndSendPdfPage(currentPdfPage, false);
+        if (typeof restartSlideshowTimerIfPlaying === 'function') restartSlideshowTimerIfPlaying();
+      }
+    };
+
+    function closePeerConnection() {
+      if (calleeCandidatesRef) { off(calleeCandidatesRef); calleeCandidatesRef = null; }
+      if (answerRef) { off(answerRef); answerRef = null; }
+      if (dataChannel) { dataChannel.close(); dataChannel = null; }
+      if (peerConnection) { peerConnection.close(); peerConnection = null; }
+      iceCandidateQueue = [];
+    }
+
+    // P2P 影片檔推送
+    window.handleVideoFileSelect = async function(e) {
+      if (!ensureRoomAuthorized(true)) { e.target.value = ''; return; }
+      const file = e.target.files[0];
+      if (!file) return;
+      if (typeof stopLocalSlideshow === 'function') stopLocalSlideshow(true);
+      const screenId = getScreenId(false); if (!screenId) return;
+
+      closePeerConnection();
+      await remove(ref(db, 'screens/' + screenId));
+
+      const progressBar = document.getElementById('progress-bar');
+      const progressContainer = document.getElementById('progress-container');
+      const uploadStatus = document.getElementById('upload-status');
+      
+      progressContainer.style.display = 'block';
+      uploadStatus.style.display = 'block';
+      uploadStatus.innerText = '⚡ 正在建立 P2P 點對點連線...';
+      progressBar.style.width = '0%';
+
+      peerConnection = new RTCPeerConnection(rtcConfig);
+      dataChannel = peerConnection.createDataChannel('fileTransfer');
+      dataChannel.binaryType = 'arraybuffer';
+
+      dataChannel.onopen = async () => {
+        uploadStatus.innerText = '🚀 開始點對點傳輸影片檔...';
+        dataChannel.send(JSON.stringify({ type: 'header', size: file.size, mime: file.type || 'video/mp4' }));
+
+        const chunkSize = 64 * 1024;
+        let offset = 0;
+        const reader = new FileReader();
+
+        reader.onload = (event) => {
+          dataChannel.send(event.target.result);
+          offset += event.target.result.byteLength;
+          const percent = Math.round((offset / file.size) * 100);
+          progressBar.style.width = percent + '%';
+          uploadStatus.innerText = `🚀 點對點極速傳輸中：${percent}%`;
+
+          if (offset < file.size) {
+            if (dataChannel.bufferedAmount > 8 * 1024 * 1024) {
+              setTimeout(readNextChunk, 100);
+            } else {
+              readNextChunk();
+            }
+          } else {
+            uploadStatus.innerText = '✓ 影片已被大屏順利接收並開始播放！';
+          }
+        };
+
+        function readNextChunk() {
+          const slice = file.slice(offset, offset + chunkSize);
+          reader.readAsArrayBuffer(slice);
+        }
+
+        readNextChunk();
+      };
+
+      calleeCandidatesRef = ref(db, `screens/${screenId}/calleeCandidates`);
+      onChildAdded(calleeCandidatesRef, (snapshot) => {
+        if (snapshot.val()) {
+          const candidate = new RTCIceCandidate(snapshot.val());
+          if (peerConnection && peerConnection.remoteDescription) {
+            peerConnection.addIceCandidate(candidate).catch(e => console.error(e));
+          } else {
+            iceCandidateQueue.push(candidate);
+          }
+        }
+      });
+
+      peerConnection.onicecandidate = (event) => {
+        if (event.candidate) push(ref(db, `screens/${screenId}/callerCandidates`), event.candidate.toJSON());
+      };
+
+      const offer = await peerConnection.createOffer();
+      await peerConnection.setLocalDescription(offer);
+
+      await update(ref(db, `screens/${screenId}`), {
+        mode: 'webrtc',
+        mediaType: 'video-file-datachannel',
+        offer: { type: offer.type, sdp: offer.sdp },
+        senderId: mobileClientId
+      });
+
+      answerRef = ref(db, `screens/${screenId}/answer`);
+      onValue(answerRef, async (snap) => {
+        const ans = snap.val();
+        if (ans && peerConnection && peerConnection.signalingState !== 'stable') {
+          await peerConnection.setRemoteDescription(new RTCSessionDescription(ans)).catch(e => console.error(e));
+          while (iceCandidateQueue.length > 0) {
+            const cand = iceCandidateQueue.shift();
+            await peerConnection.addIceCandidate(cand).catch(e => console.error(e));
+          }
+        }
+      });
+    };
+
+    // 實體鏡頭
+    let currentFacingMode = 'environment'; // 預設後置鏡頭 ('environment' / 'user')
+    let isCamMicEnabled = false;           // 預設聲音關閉
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let isRecording = false;
+    // 1. 修改鏡頭啟動邏輯（同時申請影音權限，但預設聲音關閉）
+window.startWebRTC = async function(type) {
+  if (!ensureRoomAuthorized(true)) return;
+  if (typeof stopLocalSlideshow === 'function') stopLocalSlideshow(true);
+  try {
+    const constraints = type === 'camera' 
+      ? { 
+          video: { facingMode: { ideal: currentFacingMode } }, 
+          audio: true // 同時獲取音訊軌道
+        }
+      : { video: false, audio: true };
+
+    localStream = await navigator.mediaDevices.getUserMedia(constraints);
+
+    if (type === 'camera') {
+      // 預設關閉聲音軌道（靜音）
+      localStream.getAudioTracks().forEach(track => track.enabled = false);
+      isCamMicEnabled = false;
+
+      const preview = document.getElementById('local-preview');
+      preview.srcObject = localStream;
+      preview.play().catch(e => console.log("預覽播報:", e));
+      document.getElementById('camera-fullscreen-overlay').style.display = 'block';
+      resizeLiveCanvas();
+    }
+
+    closePeerConnection();
+    const screenId = getScreenId(false); if (!screenId) return;
+    await remove(ref(db, 'screens/' + screenId));
+
+    peerConnection = new RTCPeerConnection(rtcConfig);
+    localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
+
+    calleeCandidatesRef = ref(db, `screens/${screenId}/calleeCandidates`);
+    onChildAdded(calleeCandidatesRef, (snapshot) => {
+      if (snapshot.val()) {
+        const candidate = new RTCIceCandidate(snapshot.val());
+        if (peerConnection && peerConnection.remoteDescription) {
+          peerConnection.addIceCandidate(candidate).catch(e => console.error(e));
+        } else {
+          iceCandidateQueue.push(candidate);
+        }
+      }
+    });
+
+    peerConnection.onicecandidate = (event) => {
+      if (event.candidate) push(ref(db, `screens/${screenId}/callerCandidates`), event.candidate.toJSON());
+    };
+
+    const offer = await peerConnection.createOffer();
+    await peerConnection.setLocalDescription(offer);
+
+    await update(ref(db, `screens/${screenId}`), {
+      mode: 'webrtc',
+      mediaType: type,
+      offer: { type: offer.type, sdp: offer.sdp },
+      senderId: mobileClientId
+    });
+
+    answerRef = ref(db, `screens/${screenId}/answer`);
+    onValue(answerRef, async (snap) => {
+      const ans = snap.val();
+      if (ans && peerConnection && peerConnection.signalingState !== 'stable') {
+        await peerConnection.setRemoteDescription(new RTCSessionDescription(ans)).catch(e => console.error(e));
+        while (iceCandidateQueue.length > 0) {
+          const cand = iceCandidateQueue.shift();
+          await peerConnection.addIceCandidate(cand).catch(e => console.error(e));
+        }
+      }
+    });
+
+    toggleMediaUI(type, true);
+  } catch (err) { alert('請確保已給予鏡頭/麥克風權限：' + err.message); }
+};
+
+// 2. 切換前後鏡頭 (不中斷 WebRTC 串流)
+window.switchCamera = async function() {
+  if (!localStream) return;
+  currentFacingMode = (currentFacingMode === 'environment') ? 'user' : 'environment';
+
+  try {
+    const oldVideoTrack = localStream.getVideoTracks()[0];
+    const newStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: currentFacingMode } }
+    });
+    const newVideoTrack = newStream.getVideoTracks()[0];
+
+    // 替換本地流中的視訊軌道
+    if (oldVideoTrack) {
+      localStream.removeTrack(oldVideoTrack);
+      oldVideoTrack.stop();
+    }
+    localStream.addTrack(newVideoTrack);
+
+    // 更新本地預覽畫面
+    document.getElementById('local-preview').srcObject = localStream;
+
+    // 透過 replaceTrack 無縫替換送到大屏的 WebRTC 畫面
+    if (peerConnection) {
+      const sender = peerConnection.getSenders().find(s => s.track && s.track.kind === 'video');
+      if (sender) sender.replaceTrack(newVideoTrack);
+    }
+  } catch (err) {
+    alert('無法切換鏡頭：' + err.message);
+  }
+};
+
+// 3. 切換麥克風開關 (預設靜音 ➔ 點擊開啟)
+window.toggleCamMic = function() {
+  if (!localStream) return;
+  const audioTrack = localStream.getAudioTracks()[0];
+  if (audioTrack) {
+    isCamMicEnabled = !isCamMicEnabled;
+    audioTrack.enabled = isCamMicEnabled;
+    const btn = document.getElementById('cam-mic-btn');
+    btn.innerText = isCamMicEnabled ? '🎙️' : '🔇';
+    btn.style.background = isCamMicEnabled ? '#34c759' : '#8e8e93';
+  }
+};
+
+// 4. 邊投屏邊錄影功能 (手機端錄影並下載)
+let currentSegmentIndex = 1;
+
+// 開啟/停止錄影
+window.toggleCameraRecording = function() {
+  if (!localStream) return;
+
+  const recBtn = document.getElementById('cam-record-btn');
+  const splitBtn = document.getElementById('cam-split-btn');
+
+  if (!isRecording) {
+    currentSegmentIndex = 1;
+    startNewRecorderSegment();
+    isRecording = true;
+
+    recBtn.innerText = '⏹️';
+    recBtn.style.background = '#ff3b30';
+    splitBtn.style.display = 'block'; // 顯示分段按鈕
+  } else {
+    stopCurrentRecorder();
+    isRecording = false;
+
+    recBtn.innerText = '🔴';
+    recBtn.style.background = '#ff9500';
+    splitBtn.style.display = 'none';  // 隱藏分段按鈕
+  }
+};
+
+// ✂️ 無縫分段：儲存當前片段並自動開始下一段
+window.splitRecordingSegment = function() {
+  if (!isRecording || !mediaRecorder) return;
+  
+  // 停止目前片段（會觸發下載），並在完成後自動啟動下一段
+  stopCurrentRecorder(() => {
+    currentSegmentIndex++;
+    startNewRecorderSegment();
+  });
+};
+
+// 內部函式：啟動新的錄製片段
+function startNewRecorderSegment() {
+  recordedChunks = [];
+  try {
+    const mimeType = MediaRecorder.isTypeSupported('video/mp4') ? 'video/mp4' : 'video/webm';
+    mediaRecorder = new MediaRecorder(localStream, { mimeType });
+  } catch (e) {
+    mediaRecorder = new MediaRecorder(localStream);
+  }
+
+  mediaRecorder.ondataavailable = (e) => {
+    if (e.data && e.data.size > 0) recordedChunks.push(e.data);
+  };
+
+  const segNum = currentSegmentIndex; // 鎖定目前片段編號
+  mediaRecorder.onstop = () => {
+    const blob = new Blob(recordedChunks, { type: mediaRecorder.mimeType || 'video/mp4' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `camera-record-segment${segNum}-${Date.now()}.mp4`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  mediaRecorder.start(1000);
+}
+
+// 內部函式：停止當前錄製
+function stopCurrentRecorder(callback) {
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+    if (callback) {
+      // 若有續接下一段的 callback，等 stop 完成後執行
+      const originalOnStop = mediaRecorder.onstop;
+      mediaRecorder.onstop = (e) => {
+        if (originalOnStop) originalOnStop(e);
+        callback();
+      };
+    }
+    mediaRecorder.stop();
+  }
+}
+
+    window.stopWebRTC = function() {
+      closePeerConnection();
+
+      if (localStream) {
+        localStream.getTracks().forEach(t => t.stop());
+        localStream = null;
+      }
+
+      document.getElementById('progress-container').style.display = 'none';
+      document.getElementById('upload-status').style.display = 'none';
+
+      document.getElementById('camera-fullscreen-overlay').style.display = 'none';
+      document.getElementById('live-color-bar').style.display = 'none';
+      isLiveDrawing = false;
+      document.getElementById('live-draw-canvas').style.pointerEvents = 'none';
+
+      toggleMediaUI('camera', false);
+      // toggleMediaUI('mic', false);
+    };
+
+    window.pushSnapshotToScreen = function() {
+      if (!ensureRoomAuthorized(true)) return;
+      if (typeof stopLocalSlideshow === 'function') stopLocalSlideshow(true);
+      const screenId = getScreenId(false); if (!screenId) return;
+      const video = document.getElementById('local-preview');
+      if (!video || !video.srcObject) return;
+
+      const canvas = document.createElement('canvas');
+      let w = video.videoWidth || 1280, h = video.videoHeight || 720, maxDim = 1280;
+      if (w > maxDim || h > maxDim) {
+        if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+        else { w = Math.round((w * maxDim) / h); h = maxDim; }
+      }
+      canvas.width = w; canvas.height = h;
+      canvas.getContext('2d').drawImage(video, 0, 0, w, h);
+      
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
+      const snapRatio = canvas.width / canvas.height;
+      stopWebRTC();
+      setPadBackground(dataUrl, snapRatio);
+      if (typeof mobileResetZoom === 'function') mobileResetZoom(false);
+
+      remove(ref(db, `screens/${screenId}/drawEvents`));
+      set(ref(db, 'screens/' + screenId), {
+        mode: 'photo',
+        photoUrl: dataUrl,
+        photoRatio: snapRatio,
+        viewTransform: { scale: 1, cx: 0.5, cy: 0.5, senderId: mobileClientId, updatedAt: Date.now() },
+        senderId: mobileClientId,
+        updatedAt: Date.now()
+      }).then(() => {
+        document.getElementById('draw-tab-btn').click();
+      });
+    };
+
+    const mobileCanvasDpr = Math.min(Math.max(window.devicePixelRatio || 1, 2), 2.5);
+    const padViewport = document.getElementById('mobile-pad-viewport');
+    const mobileZoomLayer = document.getElementById('mobile-zoom-layer');
+    const mobilePadImg = document.getElementById('mobile-pad-img');
+    const pad = document.getElementById('draw-pad');
+    const pCtx = pad.getContext('2d');
+
+    const fsViewport = document.getElementById('fs-pad-viewport');
+    const fsZoomLayer = document.getElementById('fs-zoom-layer');
+    const fsPadImg = document.getElementById('fs-pad-img');
+    const fsPad = document.getElementById('fs-draw-pad');
+    const fsCtx = fsPad.getContext('2d');
+
+    const liveCanvas = document.getElementById('live-draw-canvas');
+    const lCtx = liveCanvas.getContext('2d');
+
+    let isDrawFullscreen = false;
+    let currentMobilePhotoRatio = null;
+    let mobileLocalDrawHistory = [];
+    let mobileScale = 1, mobileCx = 0.5, mobileCy = 0.5;
+    let mobileActiveMode = 'draw'; // 'draw' 或 'pan'
+    let lastMobileViewSyncAt = 0;
+    let mobileViewSyncTimer = null;
+    let activePadPinching = false;
+
+    function getMobileContainRect(boxW, boxH, mediaRatio) {
+      if (!mediaRatio || !boxW || !boxH) return { x: 0, y: 0, w: boxW, h: boxH };
+      const boxRatio = boxW / boxH;
+      let w, h;
+      if (boxRatio > mediaRatio) {
+        h = boxH;
+        w = h * mediaRatio;
+      } else {
+        w = boxW;
+        h = w / mediaRatio;
+      }
+      return {
+        x: (boxW - w) / 2,
+        y: (boxH - h) / 2,
+        w,
+        h
+      };
+    }
+
+    function applyLayerTransform(layerEl, vw, vh) {
+      if (!layerEl || !vw || !vh) return;
+      if (mobileScale <= 1.001) {
+        layerEl.style.transform = 'translate(0px, 0px) scale(1)';
+        return;
+      }
+      const baseRect = getMobileContainRect(vw, vh, currentMobilePhotoRatio);
+      const iw = baseRect.w || vw;
+      const ih = baseRect.h || vh;
+      const tx = -(mobileCx - 0.5) * iw * mobileScale;
+      const ty = -(mobileCy - 0.5) * ih * mobileScale;
+      layerEl.style.transform = `translate(${tx}px, ${ty}px) scale(${mobileScale})`;
+    }
+
+    function applyMobileZoomLayers() {
+      if (padViewport && padViewport.clientWidth && padViewport.clientHeight) {
+        applyLayerTransform(mobileZoomLayer, padViewport.clientWidth, padViewport.clientHeight);
+      }
+      if (isDrawFullscreen) {
+        applyLayerTransform(fsZoomLayer, window.innerWidth, window.innerHeight);
+      }
+    }
+
+    function syncMobileViewTransform(force = false) {
+      if (!ensureRoomAuthorized(false)) return;
+      const screenId = getScreenId(false);
+      if (!screenId) return;
+      const now = Date.now();
+      const pushNow = () => {
+        lastMobileViewSyncAt = Date.now();
+        update(ref(db, `screens/${screenId}`), {
+          viewTransform: {
+            scale: Number(mobileScale.toFixed(4)),
+            cx: Number(mobileCx.toFixed(5)),
+            cy: Number(mobileCy.toFixed(5)),
+            senderId: mobileClientId,
+            updatedAt: lastMobileViewSyncAt
+          }
+        });
+      };
+      clearTimeout(mobileViewSyncTimer);
+      if (force || now - lastMobileViewSyncAt >= 60) {
+        pushNow();
+      } else {
+        mobileViewSyncTimer = setTimeout(pushNow, 60 - (now - lastMobileViewSyncAt));
+      }
+    }
+
+    function listenToScreenViewTransform() {
+      const screenId = getScreenId(false);
+      if (!screenId) return;
+      if (mobileViewTransformRef) off(mobileViewTransformRef);
+      mobileViewTransformRef = ref(db, `screens/${screenId}/viewTransform`);
+      onValue(mobileViewTransformRef, (snap) => {
+        const vt = snap.val();
+        if (!vt || vt.senderId === mobileClientId || activePadPinching) return;
+        const newScale = Math.min(Math.max(1, Number(vt.scale) || 1), 8);
+        mobileScale = newScale;
+        if (mobileScale <= 1.001) {
+          mobileScale = 1;
+          mobileCx = 0.5;
+          mobileCy = 0.5;
+        } else {
+          mobileCx = typeof vt.cx === 'number' ? vt.cx : 0.5;
+          mobileCy = typeof vt.cy === 'number' ? vt.cy : 0.5;
+        }
+        applyMobileZoomLayers();
+      });
+    }
+
+    function mobileZoomByStep(factor, syncRemote = true) {
+      const newScale = Math.min(Math.max(1, mobileScale * factor), 8);
+      if (newScale <= 1.001) {
+        mobileScale = 1;
+        mobileCx = 0.5;
+        mobileCy = 0.5;
+      } else {
+        mobileScale = newScale;
+      }
+      applyMobileZoomLayers();
+      if (syncRemote) syncMobileViewTransform(true);
+    }
+
+    window.mobileZoomIn = function() { mobileZoomByStep(1.25, true); };
+    window.mobileZoomOut = function() { mobileZoomByStep(0.8, true); };
+    window.mobileResetZoom = function(syncRemote = true) {
+      mobileScale = 1;
+      mobileCx = 0.5;
+      mobileCy = 0.5;
+      applyMobileZoomLayers();
+      if (syncRemote) syncMobileViewTransform(true);
+    };
+
+    window.toggleMobilePanMode = function() {
+      mobileActiveMode = (mobileActiveMode === 'pan') ? 'draw' : 'pan';
+      syncMobileModeButtons();
+      syncMobileCanvasCursors();
+    };
+
+    function syncMobileModeButtons() {
+      const panBtn = document.getElementById('mobile-pan-btn');
+      const fsPanBtn = document.getElementById('fs-pan-btn');
+      const isPan = mobileActiveMode === 'pan';
+      if (panBtn) panBtn.classList.toggle('active', isPan);
+      if (fsPanBtn) fsPanBtn.style.background = isPan ? '#007aff' : '#555';
+    }
+
+    function drawStrokeOnZoomPad(targetCtx, targetCanvas, d) {
+      if (!targetCtx || !targetCanvas || !targetCanvas.width || !targetCanvas.height || !d) return;
+      targetCtx.save();
+      targetCtx.beginPath();
+      const usePhotoRect = (d.coordSpace === 'photo' && currentMobilePhotoRatio);
+      const rect = usePhotoRect
+        ? getMobileContainRect(targetCanvas.width, targetCanvas.height, currentMobilePhotoRatio)
+        : { x: 0, y: 0, w: targetCanvas.width, h: targetCanvas.height };
+      targetCtx.moveTo(rect.x + d.x0 * rect.w, rect.y + d.y0 * rect.h);
+      targetCtx.lineTo(rect.x + d.x1 * rect.w, rect.y + d.y1 * rect.h);
+      targetCtx.lineCap = 'round';
+      targetCtx.lineJoin = 'round';
+      if (d.isEraser) {
+        targetCtx.globalCompositeOperation = 'destination-out';
+        if (d.relSize && usePhotoRect) {
+          targetCtx.lineWidth = Math.max(4 * mobileCanvasDpr, d.relSize * rect.w);
+        } else {
+          targetCtx.lineWidth = (d.size || 22) * mobileCanvasDpr;
+        }
+      } else {
+        targetCtx.globalCompositeOperation = 'source-over';
+        targetCtx.strokeStyle = d.color;
+        if (d.relSize && usePhotoRect) {
+          targetCtx.lineWidth = Math.max(1.8 * mobileCanvasDpr, d.relSize * rect.w);
+        } else {
+          targetCtx.lineWidth = Math.max(d.size || 4.5, 2.2) * mobileCanvasDpr;
+        }
+      }
+      targetCtx.stroke();
+      targetCtx.restore();
+    }
+
+    function redrawZoomPad(targetCtx, targetCanvas) {
+      if (!targetCtx || !targetCanvas || !targetCanvas.width || !targetCanvas.height) return;
+      targetCtx.clearRect(0, 0, targetCanvas.width, targetCanvas.height);
+      mobileLocalDrawHistory.forEach(d => drawStrokeOnZoomPad(targetCtx, targetCanvas, d));
+    }
+
+    function redrawAllMobilePads() {
+      redrawZoomPad(pCtx, pad);
+      if (fsPad.width && fsPad.height) {
+        redrawZoomPad(fsCtx, fsPad);
+      }
+    }
+
+    function resizeDrawPad() {
+      if (!padViewport || !padViewport.clientWidth || !padViewport.clientHeight) return;
+      const w = Math.round(padViewport.clientWidth * mobileCanvasDpr);
+      const h = Math.round(padViewport.clientHeight * mobileCanvasDpr);
+      if (pad.width !== w || pad.height !== h) {
+        pad.width = w;
+        pad.height = h;
+      }
+      redrawZoomPad(pCtx, pad);
+      applyMobileZoomLayers();
+    }
+
+    function resizeFsDrawPad() {
+      const w = Math.round(window.innerWidth * mobileCanvasDpr);
+      const h = Math.round(window.innerHeight * mobileCanvasDpr);
+      if (fsPad.width !== w || fsPad.height !== h) {
+        fsPad.width = w;
+        fsPad.height = h;
+      }
+      redrawZoomPad(fsCtx, fsPad);
+      applyMobileZoomLayers();
+    }
+
+    function resizeLiveCanvas() {
+      liveCanvas.width = window.innerWidth;
+      liveCanvas.height = window.innerHeight;
+    }
+
+    window.addEventListener('resize', () => {
+      resizeDrawPad();
+      if (isDrawFullscreen) resizeFsDrawPad();
+      if (liveCanvas.style.pointerEvents === 'auto') resizeLiveCanvas();
+    });
+
+    function setPadBackground(url, knownRatio = null) {
+      const label = document.getElementById('draw-status-label');
+      if (url) {
+        if (knownRatio) currentMobilePhotoRatio = knownRatio;
+        if (mobilePadImg) {
+          mobilePadImg.onload = () => {
+            if (mobilePadImg.naturalWidth && mobilePadImg.naturalHeight) {
+              currentMobilePhotoRatio = mobilePadImg.naturalWidth / mobilePadImg.naturalHeight;
+              applyMobileZoomLayers();
+              redrawAllMobilePads();
+            }
+          };
+          mobilePadImg.src = url;
+          mobilePadImg.style.display = 'block';
+        }
+        if (fsPadImg) {
+          fsPadImg.src = url;
+          fsPadImg.style.display = 'block';
+        }
+        if (label) label.innerText = '📸 單指標註、雙指移動縮放（同步大屏）、三指擦除：';
+        applyMobileZoomLayers();
+        redrawAllMobilePads();
+      } else {
+        currentMobilePhotoRatio = null;
+        if (mobilePadImg) { mobilePadImg.src = ''; mobilePadImg.style.display = 'none'; }
+        if (fsPadImg) { fsPadImg.src = ''; fsPadImg.style.display = 'none'; }
+        if (label) label.innerText = '在畫布上單指滑動標註，雙指移動縮放，大屏同步呈現：';
+        applyMobileZoomLayers();
+        redrawAllMobilePads();
+      }
+    }
+    window.setPadBackground = setPadBackground;
+
+    function syncFsBackground() {
+      if (mobilePadImg && fsPadImg) {
+        fsPadImg.src = mobilePadImg.src || '';
+        fsPadImg.style.display = mobilePadImg.style.display || 'none';
+      }
+    }
+
+    window.clearPhotoBackground = function() {
+      if (!ensureRoomAuthorized(true)) return;
+      if (typeof stopLocalSlideshow === 'function') stopLocalSlideshow(true);
+      setPadBackground(null);
+      mobileResetZoom(true);
+      document.getElementById('photo-pager').style.display = 'none';
+      document.getElementById('pdf-pager').style.display = 'none';
+      if (typeof updateSlideshowBarVisibility === 'function') updateSlideshowBarVisibility();
+    };
+
+    window.toggleLiveDraw = function() {
+      isLiveDrawing = !isLiveDrawing;
+      const liveBtn = document.getElementById('live-draw-btn');
+      const colorBar = document.getElementById('live-color-bar');
+
+      if (isLiveDrawing) {
+        liveCanvas.style.pointerEvents = 'auto';
+        liveBtn.style.background = '#ff9500';
+        colorBar.style.display = 'flex';
+      } else {
+        liveCanvas.style.pointerEvents = 'none';
+        liveBtn.style.background = '#007aff';
+        colorBar.style.display = 'none';
+      }
+    };
+
+    const MOBILE_TOOLBAR_ERASER_DIA = 32;
+    const mobileEraserRing = document.getElementById('mobile-eraser-ring');
+    let isMobileMultiErasing = false;
+    let mobileMultiEraserDia = 56;
+    let isMobileTouchMulti = false;
+    let pendingMobileTap = false;
+
+    function showMobileEraserRing(clientX, clientY, diameterPx) {
+      if (!mobileEraserRing) return;
+      mobileEraserRing.style.left = `${clientX}px`;
+      mobileEraserRing.style.top = `${clientY}px`;
+      mobileEraserRing.style.width = `${diameterPx}px`;
+      mobileEraserRing.style.height = `${diameterPx}px`;
+      mobileEraserRing.style.display = 'block';
+    }
+
+    function hideMobileEraserRing() {
+      if (mobileEraserRing) mobileEraserRing.style.display = 'none';
+    }
+
+    function syncMobileEraserButtons(active) {
+      const eraserBtn = document.getElementById('eraser-btn');
+      const fsEraserBtn = document.getElementById('fs-eraser-btn');
+      const liveEraserBtn = document.getElementById('live-eraser-btn');
+      if (eraserBtn) eraserBtn.classList.toggle('active', active);
+      if (liveEraserBtn) liveEraserBtn.classList.toggle('active', active);
+      if (fsEraserBtn) fsEraserBtn.style.background = active ? '#ff9500' : '#555';
+    }
+
+    function syncMobileCanvasCursors() {
+      const cur = (mobileActiveMode === 'pan') ? 'grab' : (isEraserMode ? 'none' : 'crosshair');
+      [pad, fsPad].forEach(el => { if (el) el.style.cursor = cur; });
+      if (liveCanvas) liveCanvas.style.cursor = isEraserMode ? 'none' : 'crosshair';
+    }
+
+    function getMobileTouchMetrics(touches) {
+      const len = touches.length;
+      let sumX = 0, sumY = 0;
+      for (let i = 0; i < len; i++) {
+        sumX += touches[i].clientX;
+        sumY += touches[i].clientY;
+      }
+      const avgX = sumX / len;
+      const avgY = sumY / len;
+      let maxDist = 0;
+      for (let i = 0; i < len; i++) {
+        const d = Math.hypot(touches[i].clientX - avgX, touches[i].clientY - avgY);
+        if (d > maxDist) maxDist = d;
+      }
+      const spreadDia = Math.round(Math.min(Math.max(48, maxDist * 1.45), 96));
+      return { avgX, avgY, spreadDia };
+    }
+
+    window.selectPen = function(color) {
+      mobileActiveMode = 'draw';
+      isEraserMode = false;
+      currentColor = color;
+      hideMobileEraserRing();
+      syncMobileModeButtons();
+      syncMobileEraserButtons(false);
+      syncMobileCanvasCursors();
+    };
+
+    window.toggleEraser = function() {
+      mobileActiveMode = 'draw';
+      isEraserMode = !isEraserMode;
+      if (!isEraserMode) hideMobileEraserRing();
+      syncMobileModeButtons();
+      syncMobileEraserButtons(isEraserMode);
+      syncMobileCanvasCursors();
+    };
+
+    function getZoomPadCoords(clientX, clientY, targetCanvas) {
+      const rect = targetCanvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return { x: 0, y: 0 };
+      return {
+        x: ((clientX - rect.left) / rect.width) * targetCanvas.width,
+        y: ((clientY - rect.top) / rect.height) * targetCanvas.height
+      };
+    }
+
+    function pushZoomPadStroke(targetCanvas, x0, y0, x1, y1, layerSizeCss, isEraser) {
+      const screenId = getScreenId(false);
+      if (!ensureRoomAuthorized(false) || !screenId || !targetCanvas.width || !targetCanvas.height) return;
+      const usePhotoRect = !!currentMobilePhotoRatio;
+      const rect = usePhotoRect
+        ? getMobileContainRect(targetCanvas.width, targetCanvas.height, currentMobilePhotoRatio)
+        : { x: 0, y: 0, w: targetCanvas.width, h: targetCanvas.height };
+      const rectCssW = rect.w / mobileCanvasDpr;
+      const relSize = isEraser
+        ? (layerSizeCss / Math.max(1, rectCssW))
+        : Math.max(0.0012, 0.0045 / Math.pow(mobileScale, 0.65));
+
+      push(ref(db, `screens/${screenId}/drawEvents`), {
+        x0: (x0 - rect.x) / rect.w,
+        y0: (y0 - rect.y) / rect.h,
+        x1: (x1 - rect.x) / rect.w,
+        y1: (y1 - rect.y) / rect.h,
+        coordSpace: usePhotoRect ? 'photo' : 'canvas',
+        relSize: Number(relSize.toFixed(6)),
+        color: currentColor,
+        size: layerSizeCss,
+        isEraser: isEraser,
+        senderId: mobileClientId
+      });
+    }
+
+    function attachZoomPadHandlers(targetCanvas, targetViewport) {
+      let isDrawing = false, lastX = 0, lastY = 0;
+      let isPanning = false, panStartClientX = 0, panStartClientY = 0, panStartCx = 0.5, panStartCy = 0.5;
+      let initPinchDist = null, initPinchScale = 1, pinchStartMidX = 0, pinchStartMidY = 0, pinchStartTx = 0, pinchStartTy = 0;
+
+      function getViewportDims() {
+        const r = targetViewport.getBoundingClientRect();
+        return { vw: r.width || window.innerWidth, vh: r.height || window.innerHeight, left: r.left, top: r.top };
+      }
+
+      function onStart(e) {
+        if (e.type === 'touchstart') e.preventDefault();
+        if (!ensureRoomAuthorized(true)) { isDrawing = false; isPanning = false; return; }
+
+        // 三指以上：立即切換橡皮擦並顯示圓形虛線
+        if (e.touches && e.touches.length >= 3) {
+          pendingMobileTap = false;
+          isMobileTouchMulti = true;
+          activePadPinching = false;
+          isPanning = false;
+          initPinchDist = null;
+          isMobileMultiErasing = true;
+          isDrawing = true;
+
+          const { avgX, avgY, spreadDia } = getMobileTouchMetrics(e.touches);
+          mobileMultiEraserDia = spreadDia;
+          const layerSizeCss = Math.max(4, mobileMultiEraserDia / mobileScale);
+          const coords = getZoomPadCoords(avgX, avgY, targetCanvas);
+          lastX = coords.x; lastY = coords.y;
+
+          showMobileEraserRing(avgX, avgY, layerSizeCss * mobileScale);
+          syncMobileEraserButtons(true);
+          pushZoomPadStroke(targetCanvas, lastX, lastY, lastX + 0.1, lastY + 0.1, layerSizeCss, true);
+          return;
+        }
+
+        // 雙指：移動與縮放（同步大屏）
+        if (e.touches && e.touches.length === 2) {
+          if (isMobileMultiErasing) return;
+          pendingMobileTap = false;
+          hideMobileEraserRing();
+          isMobileTouchMulti = true;
+          activePadPinching = true;
+          isPanning = true;
+          isDrawing = false;
+
+          const { vw, vh } = getViewportDims();
+          const baseRect = getMobileContainRect(vw, vh, currentMobilePhotoRatio);
+          const iw = baseRect.w || vw;
+          const ih = baseRect.h || vh;
+          pinchStartMidX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+          pinchStartMidY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+          initPinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+          initPinchScale = mobileScale;
+          pinchStartTx = -(mobileCx - 0.5) * iw * mobileScale;
+          pinchStartTy = -(mobileCy - 0.5) * ih * mobileScale;
+          return;
+        }
+
+        if (isMobileTouchMulti || isMobileMultiErasing) return;
+
+        // 單指 / 滑鼠移動模式
+        if (mobileActiveMode === 'pan' || e.button === 1 || e.button === 2) {
+          hideMobileEraserRing();
+          isPanning = true;
+          isDrawing = false;
+          const pt = e.touches ? e.touches[0] : e;
+          panStartClientX = pt.clientX;
+          panStartClientY = pt.clientY;
+          panStartCx = mobileCx;
+          panStartCy = mobileCy;
+          targetCanvas.style.cursor = 'grabbing';
+          return;
+        }
+
+        // 單指 / 滑鼠畫筆或工具列橡皮擦
+        isDrawing = true;
+        isPanning = false;
+        const pt = e.touches ? e.touches[0] : e;
+        const coords = getZoomPadCoords(pt.clientX, pt.clientY, targetCanvas);
+        lastX = coords.x; lastY = coords.y;
+
+        const layerSizeCss = Math.max(4, MOBILE_TOOLBAR_ERASER_DIA / mobileScale);
+        if (isEraserMode) {
+          showMobileEraserRing(pt.clientX, pt.clientY, layerSizeCss * mobileScale);
+        } else {
+          hideMobileEraserRing();
+        }
+
+        if (e.touches) {
+          pendingMobileTap = true;
+        } else {
+          pendingMobileTap = false;
+          pushZoomPadStroke(targetCanvas, lastX, lastY, lastX + 0.1, lastY + 0.1, layerSizeCss, isEraserMode);
+        }
+      }
+
+      function onMove(e) {
+        if (e.type === 'touchmove') e.preventDefault();
+
+        if (e.touches && e.touches.length >= 3) {
+          const { avgX, avgY, spreadDia } = getMobileTouchMetrics(e.touches);
+          if (!isMobileMultiErasing) {
+            pendingMobileTap = false;
+            isMobileTouchMulti = true;
+            activePadPinching = false;
+            isPanning = false;
+            initPinchDist = null;
+            isMobileMultiErasing = true;
+            isDrawing = true;
+            mobileMultiEraserDia = spreadDia;
+            const initCoords = getZoomPadCoords(avgX, avgY, targetCanvas);
+            lastX = initCoords.x; lastY = initCoords.y;
+            syncMobileEraserButtons(true);
+          }
+          const layerSizeCss = Math.max(4, mobileMultiEraserDia / mobileScale);
+          const coords = getZoomPadCoords(avgX, avgY, targetCanvas);
+          showMobileEraserRing(avgX, avgY, layerSizeCss * mobileScale);
+          pushZoomPadStroke(targetCanvas, lastX, lastY, coords.x, coords.y, layerSizeCss, true);
+          lastX = coords.x; lastY = coords.y;
+          return;
+        }
+
+        if (isMobileMultiErasing) {
+          hideMobileEraserRing();
+          return;
+        }
+
+        if (isPanning) {
+          hideMobileEraserRing();
+          const { vw, vh, left, top } = getViewportDims();
+          const baseRect = getMobileContainRect(vw, vh, currentMobilePhotoRatio);
+          const iw = baseRect.w || vw;
+          const ih = baseRect.h || vh;
+
+          if (e.touches && e.touches.length === 2 && initPinchDist) {
+            const curDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+            const curMidX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+            const curMidY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+            const newScale = Math.min(Math.max(1, initPinchScale * (curDist / initPinchDist)), 8);
+            const ratio = newScale / initPinchScale;
+            const centerX = left + vw / 2;
+            const centerY = top + vh / 2;
+            const dx0 = pinchStartMidX - centerX;
+            const dy0 = pinchStartMidY - centerY;
+            const dx1 = curMidX - centerX;
+            const dy1 = curMidY - centerY;
+            mobileScale = newScale;
+            if (mobileScale <= 1.001) {
+              mobileScale = 1;
+              mobileCx = 0.5;
+              mobileCy = 0.5;
+            } else {
+              const tx = dx1 - (dx0 - pinchStartTx) * ratio;
+              const ty = dy1 - (dy0 - pinchStartTy) * ratio;
+              mobileCx = 0.5 - tx / (iw * mobileScale);
+              mobileCy = 0.5 - ty / (ih * mobileScale);
+            }
+            applyMobileZoomLayers();
+            syncMobileViewTransform(false);
+          } else if (!isMobileTouchMulti) {
+            const pt = e.touches ? e.touches[0] : e;
+            const dx = pt.clientX - panStartClientX;
+            const dy = pt.clientY - panStartClientY;
+            if (mobileScale > 1.001) {
+              mobileCx = panStartCx - dx / (iw * mobileScale);
+              mobileCy = panStartCy - dy / (ih * mobileScale);
+              applyMobileZoomLayers();
+              syncMobileViewTransform(false);
+            }
+          }
+          return;
+        }
+
+        if (!e.touches && isEraserMode && mobileActiveMode === 'draw' && !isMobileTouchMulti) {
+          const layerSizeCss = Math.max(4, MOBILE_TOOLBAR_ERASER_DIA / mobileScale);
+          showMobileEraserRing(e.clientX, e.clientY, layerSizeCss * mobileScale);
+        } else if (!e.touches) {
+          hideMobileEraserRing();
+        }
+
+        if (!isDrawing || isMobileTouchMulti) return;
+        pendingMobileTap = false;
+        const pt = e.touches ? e.touches[0] : e;
+        const coords = getZoomPadCoords(pt.clientX, pt.clientY, targetCanvas);
+        const layerSizeCss = Math.max(4, MOBILE_TOOLBAR_ERASER_DIA / mobileScale);
+        if (isEraserMode) {
+          showMobileEraserRing(pt.clientX, pt.clientY, layerSizeCss * mobileScale);
+        }
+        pushZoomPadStroke(targetCanvas, lastX, lastY, coords.x, coords.y, layerSizeCss, isEraserMode);
+        lastX = coords.x; lastY = coords.y;
+      }
+
+      function onEnd(e) {
+        if (e && e.type && e.type.startsWith('touch')) e.preventDefault();
+        if (e && e.touches && e.touches.length > 0) {
+          if (isMobileMultiErasing && e.touches.length < 3) hideMobileEraserRing();
+          if (isPanning) syncMobileViewTransform(true);
+          pendingMobileTap = false;
+          isDrawing = false;
+          isPanning = false;
+          return;
+        }
+
+        if (pendingMobileTap && !isMobileTouchMulti && !isMobileMultiErasing && mobileActiveMode === 'draw') {
+          const layerSizeCss = Math.max(4, MOBILE_TOOLBAR_ERASER_DIA / mobileScale);
+          pushZoomPadStroke(targetCanvas, lastX, lastY, lastX + 0.1, lastY + 0.1, layerSizeCss, isEraserMode);
+        }
+
+        const wasPanning = isPanning;
+        pendingMobileTap = false;
+        isMobileTouchMulti = false;
+        activePadPinching = false;
+        isDrawing = false;
+        isPanning = false;
+        initPinchDist = null;
+        if (wasPanning) syncMobileViewTransform(true);
+
+        if (isMobileMultiErasing) {
+          isMobileMultiErasing = false;
+          syncMobileEraserButtons(isEraserMode);
+        }
+
+        if (e && (e.type === 'mouseleave' || (e.type && e.type.startsWith('touch')))) {
+          hideMobileEraserRing();
+        } else if (!isEraserMode || mobileActiveMode !== 'draw') {
+          hideMobileEraserRing();
+        } else if (e && typeof e.clientX === 'number') {
+          const layerSizeCss = Math.max(4, MOBILE_TOOLBAR_ERASER_DIA / mobileScale);
+          showMobileEraserRing(e.clientX, e.clientY, layerSizeCss * mobileScale);
+        }
+        syncMobileCanvasCursors();
+      }
+
+      targetCanvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.15 : 0.85;
+        const newScale = Math.min(Math.max(1, mobileScale * factor), 8);
+        if (newScale <= 1.001) {
+          mobileResetZoom(true);
+        } else {
+          const { vw, vh, left, top } = getViewportDims();
+          const baseRect = getMobileContainRect(vw, vh, currentMobilePhotoRatio);
+          const iw = baseRect.w || vw;
+          const ih = baseRect.h || vh;
+          const oldTx = -(mobileCx - 0.5) * iw * mobileScale;
+          const oldTy = -(mobileCy - 0.5) * ih * mobileScale;
+          const dx = e.clientX - (left + vw / 2);
+          const dy = e.clientY - (top + vh / 2);
+          const ratio = newScale / mobileScale;
+          const newTx = dx - (dx - oldTx) * ratio;
+          const newTy = dy - (dy - oldTy) * ratio;
+          mobileScale = newScale;
+          mobileCx = 0.5 - newTx / (iw * mobileScale);
+          mobileCy = 0.5 - newTy / (ih * mobileScale);
+          applyMobileZoomLayers();
+          syncMobileViewTransform(false);
+        }
+      }, { passive: false });
+
+      targetCanvas.addEventListener('contextmenu', e => e.preventDefault());
+      targetCanvas.addEventListener('touchstart', onStart, { passive: false });
+      targetCanvas.addEventListener('touchmove', onMove, { passive: false });
+      targetCanvas.addEventListener('touchend', onEnd, { passive: false });
+      targetCanvas.addEventListener('touchcancel', onEnd, { passive: false });
+      targetCanvas.addEventListener('mousedown', onStart);
+      targetCanvas.addEventListener('mousemove', onMove);
+      targetCanvas.addEventListener('mouseup', onEnd);
+      targetCanvas.addEventListener('mouseleave', onEnd);
+    }
+
+    attachZoomPadHandlers(pad, padViewport);
+    attachZoomPadHandlers(fsPad, fsViewport);
+
+    // 實況鏡頭畫布獨立事件處理（不縮放）
+    let liveDrawing = false, liveLastX = 0, liveLastY = 0;
+    function pushLiveStroke(x0, y0, x1, y1, size, isEraser) {
+      const screenId = getScreenId(false);
+      if (!ensureRoomAuthorized(false) || !screenId || !liveCanvas.width || !liveCanvas.height) return;
+      push(ref(db, `screens/${screenId}/drawEvents`), {
+        x0: x0 / liveCanvas.width, y0: y0 / liveCanvas.height,
+        x1: x1 / liveCanvas.width, y1: y1 / liveCanvas.height,
+        coordSpace: 'canvas',
+        color: currentColor,
+        size: size,
+        isEraser: isEraser,
+        senderId: mobileClientId
+      });
+    }
+
+    function handleLiveStart(e) {
+      if (e.type === 'touchstart') e.preventDefault();
+      if (!ensureRoomAuthorized(true)) { liveDrawing = false; return; }
+      const rect = liveCanvas.getBoundingClientRect();
+      if (e.touches && e.touches.length >= 3) {
+        pendingMobileTap = false;
+        isMobileTouchMulti = true;
+        isMobileMultiErasing = true;
+        liveDrawing = true;
+        const { avgX, avgY, spreadDia } = getMobileTouchMetrics(e.touches);
+        mobileMultiEraserDia = spreadDia;
+        liveLastX = avgX - rect.left; liveLastY = avgY - rect.top;
+        showMobileEraserRing(avgX, avgY, mobileMultiEraserDia);
+        syncMobileEraserButtons(true);
+        pushLiveStroke(liveLastX, liveLastY, liveLastX + 0.1, liveLastY + 0.1, mobileMultiEraserDia, true);
+        return;
+      }
+      if (e.touches && e.touches.length >= 2) {
+        pendingMobileTap = false;
+        isMobileTouchMulti = true;
+        if (!isMobileMultiErasing) { liveDrawing = false; hideMobileEraserRing(); }
+        return;
+      }
+      if (isMobileTouchMulti || isMobileMultiErasing) return;
+      liveDrawing = true;
+      const pt = e.touches ? e.touches[0] : e;
+      liveLastX = pt.clientX - rect.left; liveLastY = pt.clientY - rect.top;
+      if (isEraserMode) showMobileEraserRing(pt.clientX, pt.clientY, MOBILE_TOOLBAR_ERASER_DIA);
+      else hideMobileEraserRing();
+      if (e.touches) pendingMobileTap = true;
+      else {
+        pendingMobileTap = false;
+        pushLiveStroke(liveLastX, liveLastY, liveLastX + 0.1, liveLastY + 0.1, isEraserMode ? MOBILE_TOOLBAR_ERASER_DIA : 4.5, isEraserMode);
+      }
+    }
+
+    function handleLiveMove(e) {
+      if (e.type === 'touchmove') e.preventDefault();
+      const rect = liveCanvas.getBoundingClientRect();
+      if (e.touches && e.touches.length >= 3) {
+        const { avgX, avgY, spreadDia } = getMobileTouchMetrics(e.touches);
+        if (!isMobileMultiErasing) {
+          pendingMobileTap = false; isMobileTouchMulti = true; isMobileMultiErasing = true; liveDrawing = true;
+          mobileMultiEraserDia = spreadDia;
+          liveLastX = avgX - rect.left; liveLastY = avgY - rect.top;
+          syncMobileEraserButtons(true);
+        }
+        const cx = avgX - rect.left, cy = avgY - rect.top;
+        showMobileEraserRing(avgX, avgY, mobileMultiEraserDia);
+        pushLiveStroke(liveLastX, liveLastY, cx, cy, mobileMultiEraserDia, true);
+        liveLastX = cx; liveLastY = cy;
+        return;
+      }
+      if (isMobileMultiErasing) { hideMobileEraserRing(); return; }
+      if (!e.touches && isEraserMode) showMobileEraserRing(e.clientX, e.clientY, MOBILE_TOOLBAR_ERASER_DIA);
+      else if (!e.touches) hideMobileEraserRing();
+      if (!liveDrawing || isMobileTouchMulti) return;
+      pendingMobileTap = false;
+      const pt = e.touches ? e.touches[0] : e;
+      const cx = pt.clientX - rect.left, cy = pt.clientY - rect.top;
+      if (isEraserMode) showMobileEraserRing(pt.clientX, pt.clientY, MOBILE_TOOLBAR_ERASER_DIA);
+      pushLiveStroke(liveLastX, liveLastY, cx, cy, isEraserMode ? MOBILE_TOOLBAR_ERASER_DIA : 4.5, isEraserMode);
+      liveLastX = cx; liveLastY = cy;
+    }
+
+    function handleLiveEnd(e) {
+      if (e && e.type && e.type.startsWith('touch')) e.preventDefault();
+      if (e && e.touches && e.touches.length > 0) {
+        if (isMobileMultiErasing && e.touches.length < 3) hideMobileEraserRing();
+        pendingMobileTap = false; liveDrawing = false; return;
+      }
+      if (pendingMobileTap && !isMobileTouchMulti && !isMobileMultiErasing) {
+        pushLiveStroke(liveLastX, liveLastY, liveLastX + 0.1, liveLastY + 0.1, isEraserMode ? MOBILE_TOOLBAR_ERASER_DIA : 4.5, isEraserMode);
+      }
+      pendingMobileTap = false; isMobileTouchMulti = false; liveDrawing = false;
+      if (isMobileMultiErasing) { isMobileMultiErasing = false; syncMobileEraserButtons(isEraserMode); }
+      if (e && (e.type === 'mouseleave' || (e.type && e.type.startsWith('touch')))) hideMobileEraserRing();
+      else if (!isEraserMode) hideMobileEraserRing();
+    }
+
+    liveCanvas.addEventListener('touchstart', handleLiveStart, { passive: false });
+    liveCanvas.addEventListener('touchmove', handleLiveMove, { passive: false });
+    liveCanvas.addEventListener('touchend', handleLiveEnd, { passive: false });
+    liveCanvas.addEventListener('touchcancel', handleLiveEnd, { passive: false });
+    liveCanvas.addEventListener('mousedown', handleLiveStart);
+    liveCanvas.addEventListener('mousemove', handleLiveMove);
+    liveCanvas.addEventListener('mouseup', handleLiveEnd);
+    liveCanvas.addEventListener('mouseleave', handleLiveEnd);
+
+    function drawOnLiveCanvas(d) {
+      if (!lCtx || !liveCanvas || !d) return;
+      lCtx.save();
+      lCtx.beginPath();
+      lCtx.moveTo(d.x0 * liveCanvas.width, d.y0 * liveCanvas.height);
+      lCtx.lineTo(d.x1 * liveCanvas.width, d.y1 * liveCanvas.height);
+      lCtx.lineCap = 'round';
+      lCtx.lineJoin = 'round';
+      if (d.isEraser) {
+        lCtx.globalCompositeOperation = 'destination-out';
+        lCtx.lineWidth = d.size || 22;
+      } else {
+        lCtx.globalCompositeOperation = 'source-over';
+        lCtx.strokeStyle = d.color;
+        lCtx.lineWidth = Math.max(d.size || 4.5, 2.5);
+      }
+      lCtx.stroke();
+      lCtx.restore();
+    }
+
+    // 接收大屏端畫筆筆跡（雙向同步至一般與全螢幕畫布）
+    function listenToScreenDrawEvents() {
+      const screenId = getScreenId(false);
+      if (!screenId) return;
+      if (mobileDrawChildRef) off(mobileDrawChildRef);
+      if (mobileDrawValRef) off(mobileDrawValRef);
+
+      mobileDrawChildRef = ref(db, `screens/${screenId}/drawEvents`);
+      onChildAdded(mobileDrawChildRef, (snapshot) => {
+        const d = snapshot.val();
+        if (d) {
+          mobileLocalDrawHistory.push(d);
+          drawStrokeOnZoomPad(pCtx, pad, d);
+          if (fsPad.width && fsPad.height) {
+            drawStrokeOnZoomPad(fsCtx, fsPad, d);
+          }
+          if (isLiveDrawing) drawOnLiveCanvas(d);
+        }
+      });
+
+      mobileDrawValRef = ref(db, `screens/${screenId}/drawEvents`);
+      onValue(mobileDrawValRef, (snapshot) => {
+        if (!snapshot.exists()) {
+          mobileLocalDrawHistory = [];
+          pCtx.clearRect(0, 0, pad.width, pad.height);
+          lCtx.clearRect(0, 0, liveCanvas.width, liveCanvas.height);
+          fsCtx.clearRect(0, 0, fsPad.width, fsPad.height);
+        }
+      });
+    }
+
+    window.clearCanvas = function() {
+      if (!ensureRoomAuthorized(true)) return;
+      const screenId = getScreenId(false); if (!screenId) return;
+      mobileLocalDrawHistory = [];
+      pCtx.clearRect(0, 0, pad.width, pad.height);
+      lCtx.clearRect(0, 0, liveCanvas.width, liveCanvas.height);
+      fsCtx.clearRect(0, 0, fsPad.width, fsPad.height);
+      remove(ref(db, `screens/${screenId}/drawEvents`));
+    };
+
+    function getScreenId(showAlert = true) {
+      const inputEl = document.getElementById('room-input');
+      const id = inputEl ? inputEl.value.trim() : '';
+      if (!id && showAlert) {
+        alert('請先輸入大屏房間碼！');
+        if (inputEl) inputEl.focus();
+      }
+      return id;
+    }
+
+    function toggleMediaUI(type, isRunning) {
+      const startBtn = document.getElementById(type === 'camera' ? 'cam-start-btn' : null);
+      const stopBtn = document.getElementById(type === 'camera' ? 'cam-stop-btn' : null);
+      if (startBtn) startBtn.style.display = isRunning ? 'none' : 'block';
+      if (stopBtn) stopBtn.style.display = isRunning ? 'block' : 'none';
+    }
+    window.resetRemoteScreen = function() {
+      if (!ensureRoomAuthorized(true)) return;
+      const screenId = getScreenId(false);
+      if (!screenId) return;
+      
+      if (confirm('確定要結束大屏當前投放，讓大屏返回待機 QR Code 畫面嗎？')) {
+        if (typeof stopLocalSlideshow === 'function') stopLocalSlideshow(true);
+        stopWebRTC(); // 若手機正在開鏡頭/麥克風，先停止本地傳輸
+        
+        // 傳送 idle 指令給 Firebase，大屏收到後會立刻重設畫面（保留鎖定狀態）
+        set(ref(db, 'screens/' + screenId), {
+          mode: 'idle',
+          senderId: mobileClientId,
+          updatedAt: Date.now()
+        }).then(() => {
+          alert('已成功讓大屏返回待機畫面！');
+        });
+      }
+    };
+
+    // 1. 開啟全螢幕標註模式
+    window.openDrawFullscreen = function() {
+      isDrawFullscreen = true;
+      document.getElementById('draw-fullscreen-overlay').style.display = 'block';
+      syncFsBackground();
+      resizeFsDrawPad();
+    };
+
+    // 2. 退出全螢幕標註模式
+    window.closeDrawFullscreen = function() {
+      isDrawFullscreen = false;
+      hideMobileEraserRing();
+      document.getElementById('draw-fullscreen-overlay').style.display = 'none';
+      resizeDrawPad(); // 重新整理普通模式畫布並維持目前縮放視角
+    };
+  
+    // ==========================================
+    // 📁 手機端雙向 P2P 檔案傳輸模組 (WebRTC DataChannel)
+    // ==========================================
+    let mobileSelectedFiles = [];
+    let mobileReceivedFiles = [];
+    let ftPeerConnection = null;
+    let ftDataChannel = null;
+    let ftIceCandidateQueue = [];
+    let isFtConnecting = false;
+    let ftAnswerListener = null;
+    let ftCalleeListener = null;
+    let ftIncomingFile = null;
+
+    function formatBytesMobile(bytes) {
+      if (bytes === 0) return '0 B';
+      const k = 1024, sizes = ['B', 'KB', 'MB', 'GB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return (bytes / Math.pow(k, i)).toFixed(1) + ' ' + sizes[i];
+    }
+
+    window.handleMobileFilesSelect = function(files) {
+      if (!files || files.length === 0) return;
+      mobileSelectedFiles = Array.from(files);
+      renderMobileSelectedFiles();
+    };
+
+    function renderMobileSelectedFiles() {
+      const box = document.getElementById('mobile-selected-files-box');
+      const list = document.getElementById('mobile-selected-files-list');
+      const summary = document.getElementById('mobile-selected-summary');
+      const sendBtn = document.getElementById('mobile-send-btn');
+
+      if (mobileSelectedFiles.length === 0) {
+        box.style.display = 'none';
+        sendBtn.disabled = true;
+        return;
+      }
+
+      box.style.display = 'block';
+      sendBtn.disabled = false;
+      const totalBytes = mobileSelectedFiles.reduce((acc, f) => acc + f.size, 0);
+      summary.innerText = `已選擇 ${mobileSelectedFiles.length} 個檔案 (共 ${formatBytesMobile(totalBytes)})`;
+
+      list.innerHTML = mobileSelectedFiles.map(f => `
+        <div class="ft-file-item">
+          <span class="ft-file-name" title="${f.name}">📄 ${f.name}</span>
+          <span class="ft-file-size">${formatBytesMobile(f.size)}</span>
+        </div>
+      `).join('');
+    }
+
+    window.clearMobileSelectedFiles = function() {
+      mobileSelectedFiles = [];
+      document.getElementById('mobile-ft-input').value = '';
+      renderMobileSelectedFiles();
+    };
+
+    function updateMobileFtStatus(status) {
+      const badge = document.getElementById('mobile-ft-status');
+      if (!badge) return;
+      if (status === 'connected') {
+        badge.innerHTML = `<span style="color:#34c759;">🟢 通道已連線</span>`;
+      } else if (status === 'connecting') {
+        badge.innerHTML = `<span style="color:#ff9500;">🟡 連線中...</span>`;
+      } else {
+        badge.innerHTML = `<span style="color:#8e8e93;">⚪ 待命</span>`;
+      }
+    }
+
+    // 手機作為 Caller 發起 WebRTC DataChannel 連線
+    let ftConnectTimeout = null;
+    window.ensureMobileFtConnection = async function(userTriggered = false) {
+      if (!ensureRoomAuthorized(userTriggered)) return false;
+      const screenId = getScreenId(false);
+      if (!screenId) return false;
+
+      if (ftDataChannel && ftDataChannel.readyState === 'open') {
+        updateMobileFtStatus('connected');
+        if (userTriggered) alert('大屏檔案傳輸通道已處於連線狀態！');
+        return true;
+      }
+
+      if (isFtConnecting && !userTriggered) return false;
+      isFtConnecting = true;
+      updateMobileFtStatus('connecting');
+      clearTimeout(ftConnectTimeout);
+      ftConnectTimeout = setTimeout(() => {
+        if (!ftDataChannel || ftDataChannel.readyState !== 'open') {
+          isFtConnecting = false;
+          updateMobileFtStatus('disconnected');
+        }
+      }, 9000);
+
+      try {
+        if (ftAnswerListener) { off(ftAnswerListener); ftAnswerListener = null; }
+        if (ftCalleeListener) { off(ftCalleeListener); ftCalleeListener = null; }
+        if (ftPeerConnection) {
+          try { ftPeerConnection.close(); } catch(e){}
+          ftPeerConnection = null;
+        }
+        ftDataChannel = null;
+
+        // 先清理舊的信令資料，再建立新的 PeerConnection 與監聽
+        await remove(ref(db, `screens/${screenId}/fileTransfer`));
+
+        ftPeerConnection = new RTCPeerConnection(rtcConfig);
+        ftIceCandidateQueue = [];
+
+        ftPeerConnection.oniceconnectionstatechange = () => {
+          if (!ftPeerConnection) return;
+          const st = ftPeerConnection.iceConnectionState;
+          if (st === 'failed' || st === 'closed') {
+            isFtConnecting = false;
+            updateMobileFtStatus('disconnected');
+          }
+        };
+
+        // 建立 DataChannel
+        ftDataChannel = ftPeerConnection.createDataChannel('screenPusherFtChannel', { ordered: true });
+        setupMobileFtDataChannel(ftDataChannel);
+
+        ftPeerConnection.onicecandidate = (event) => {
+          if (event.candidate) {
+            push(ref(db, `screens/${screenId}/fileTransfer/callerCandidates`), event.candidate.toJSON());
+          }
+        };
+
+        ftCalleeListener = ref(db, `screens/${screenId}/fileTransfer/calleeCandidates`);
+        onChildAdded(ftCalleeListener, (snap) => {
+          const val = snap.val();
+          if (val && ftPeerConnection) {
+            const cand = new RTCIceCandidate(val);
+            if (ftPeerConnection.remoteDescription) {
+              ftPeerConnection.addIceCandidate(cand).catch(e => console.warn(e));
+            } else {
+              ftIceCandidateQueue.push(cand);
+            }
+          }
+        });
+
+        // 提早綁定 Answer 監聽，確保不會漏接大屏的秒回 Answer
+        ftAnswerListener = ref(db, `screens/${screenId}/fileTransfer/answer`);
+        onValue(ftAnswerListener, async (snap) => {
+          const ans = snap.val();
+          if (ans && ftPeerConnection && ftPeerConnection.signalingState !== 'stable') {
+            await ftPeerConnection.setRemoteDescription(new RTCSessionDescription(ans)).catch(e => console.error(e));
+            while (ftIceCandidateQueue.length > 0) {
+              const cand = ftIceCandidateQueue.shift();
+              await ftPeerConnection.addIceCandidate(cand).catch(e => console.warn(e));
+            }
+          }
+        });
+
+        // 建立 Offer 並設置本地描述
+        const offer = await ftPeerConnection.createOffer();
+        await ftPeerConnection.setLocalDescription(offer);
+
+        // 發送 Offer
+        await set(ref(db, `screens/${screenId}/fileTransfer/offer`), {
+          sdp: offer.sdp,
+          type: offer.type,
+          senderId: mobileClientId,
+          timestamp: Date.now()
+        });
+
+        return true;
+      } catch (err) {
+        console.error("手機端建立檔案通道失敗:", err);
+        updateMobileFtStatus('error');
+        isFtConnecting = false;
+        clearTimeout(ftConnectTimeout);
+        return false;
+      }
+    };
+
+    function setupMobileFtDataChannel(dc) {
+      dc.binaryType = 'arraybuffer';
+
+      dc.onopen = () => {
+        isFtConnecting = false;
+        clearTimeout(ftConnectTimeout);
+        updateMobileFtStatus('connected');
+        console.log("手機端檔案通道 DataChannel 已開啟！");
+      };
+
+      dc.onclose = () => {
+        isFtConnecting = false;
+        clearTimeout(ftConnectTimeout);
+        updateMobileFtStatus('disconnected');
+        console.log("手機端檔案通道 DataChannel 已關閉");
+      };
+
+      dc.onerror = (err) => console.error("手機端 DataChannel 錯誤:", err);
+
+      dc.onmessage = (event) => {
+        if (typeof event.data === 'string') {
+          try {
+            const msg = JSON.parse(event.data);
+            if (msg.type === 'file-meta') {
+              ftIncomingFile = {
+                name: msg.name,
+                size: msg.size,
+                mime: msg.mime,
+                index: msg.index,
+                total: msg.total,
+                bytes: 0,
+                chunks: []
+              };
+              showMobileRecvProgress(true, `正在接收來自大屏 (${msg.index}/${msg.total})：${msg.name}`, 0);
+            } else if (msg.type === 'file-done') {
+              if (ftIncomingFile) {
+                const blob = new Blob(ftIncomingFile.chunks, { type: ftIncomingFile.mime || 'application/octet-stream' });
+                const item = {
+                  name: ftIncomingFile.name,
+                  size: ftIncomingFile.size,
+                  url: URL.createObjectURL(blob),
+                  time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                };
+                mobileReceivedFiles.push(item);
+                renderMobileReceivedFiles();
+                ftIncomingFile = null;
+              }
+            } else if (msg.type === 'batch-done') {
+              showMobileRecvProgress(false);
+              alert(`🎉 成功接收來自大屏的 ${msg.total} 個檔案！`);
+            }
+          } catch(e) {
+            console.error("解析訊息失敗", e);
+          }
+        } else if (event.data instanceof ArrayBuffer) {
+          if (ftIncomingFile) {
+            ftIncomingFile.chunks.push(event.data);
+            ftIncomingFile.bytes += event.data.byteLength;
+            const pct = Math.min(100, Math.round((ftIncomingFile.bytes / ftIncomingFile.size) * 100));
+            showMobileRecvProgress(true, `正在接收 (${ftIncomingFile.index}/${ftIncomingFile.total})：${ftIncomingFile.name} [${pct}%]`, pct);
+          }
+        }
+      };
+    }
+
+    function showMobileRecvProgress(show, text = '', pct = 0) {
+      const box = document.getElementById('mobile-recv-progress-box');
+      const txt = document.getElementById('mobile-recv-status-text');
+      const bar = document.getElementById('mobile-recv-bar');
+      box.style.display = show ? 'block' : 'none';
+      if (show) {
+        txt.innerText = text;
+        bar.style.width = pct + '%';
+      }
+    }
+
+    function renderMobileReceivedFiles() {
+      const list = document.getElementById('mobile-received-files-list');
+      const allBtn = document.getElementById('mobile-download-all-btn');
+      if (mobileReceivedFiles.length === 0) {
+        list.innerHTML = `<p style="color: #999; font-size: 0.85rem; text-align: center; margin: 12px 0;">目前尚無接收到的檔案</p>`;
+        allBtn.style.display = 'none';
+        return;
+      }
+
+      allBtn.style.display = 'inline-block';
+      list.innerHTML = mobileReceivedFiles.map(f => `
+        <div class="ft-file-item">
+          <div style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:65%;">
+            <div style="font-weight:bold; overflow:hidden; text-overflow:ellipsis;">📄 ${f.name}</div>
+            <div style="font-size:0.75rem; color:#888;">${formatBytesMobile(f.size)} • ${f.time}</div>
+          </div>
+          <a class="ft-download-btn" href="${f.url}" download="${f.name}">📥 下載</a>
+        </div>
+      `).join('');
+    }
+
+    window.downloadAllMobileReceived = function() {
+      if (mobileReceivedFiles.length === 0) return;
+      mobileReceivedFiles.forEach((f, idx) => {
+        setTimeout(() => {
+          const a = document.createElement('a');
+          a.href = f.url;
+          a.download = f.name;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+        }, idx * 300);
+      });
+    };
+
+    window.clearMobileReceivedFiles = function() {
+      if (confirm('確定要清空已接收的檔案紀錄嗎？')) {
+        mobileReceivedFiles.forEach(f => URL.revokeObjectURL(f.url));
+        mobileReceivedFiles = [];
+        renderMobileReceivedFiles();
+      }
+    };
+
+    // 手機端發送檔案至大屏
+    window.sendMobileFiles = async function() {
+      if (!ensureRoomAuthorized(true)) return;
+      if (mobileSelectedFiles.length === 0) return;
+      const screenId = getScreenId(false);
+      if (!screenId) return;
+
+      const progressBox = document.getElementById('mobile-send-progress-box');
+      const statusText = document.getElementById('mobile-send-status-text');
+      const progressBar = document.getElementById('mobile-send-bar');
+      const sendBtn = document.getElementById('mobile-send-btn');
+
+      if (!ftDataChannel || ftDataChannel.readyState !== 'open') {
+        statusText.innerText = '⏳ 正在與大屏建立點對點加密通道...';
+        progressBox.style.display = 'block';
+        sendBtn.disabled = true;
+
+        await ensureMobileFtConnection();
+
+        let waited = 0;
+        while ((!ftDataChannel || ftDataChannel.readyState !== 'open') && waited < 80) {
+          await new Promise(r => setTimeout(r, 100));
+          waited++;
+        }
+
+        if (!ftDataChannel || ftDataChannel.readyState !== 'open') {
+          alert('無法建立傳輸通道！請確認大屏端已開啟，且兩端輸入相同的 PIN 房間碼。');
+          progressBox.style.display = 'none';
+          sendBtn.disabled = false;
+          return;
+        }
+      }
+
+      sendBtn.disabled = true;
+      progressBox.style.display = 'block';
+
+      const totalFiles = mobileSelectedFiles.length;
+      const totalBytes = mobileSelectedFiles.reduce((acc, f) => acc + f.size, 0);
+      let sentOverallBytes = 0;
+      const CHUNK_SIZE = 64 * 1024; // 64KB
+
+      try {
+        for (let i = 0; i < totalFiles; i++) {
+          const file = mobileSelectedFiles[i];
+
+          ftDataChannel.send(JSON.stringify({
+            type: 'file-meta',
+            name: file.name,
+            size: file.size,
+            mime: file.type || 'application/octet-stream',
+            index: i + 1,
+            total: totalFiles
+          }));
+
+          let offset = 0;
+          while (offset < file.size) {
+            if (ftDataChannel.bufferedAmount > 8 * 1024 * 1024) {
+              await new Promise(r => setTimeout(r, 40));
+              continue;
+            }
+
+            const slice = file.slice(offset, offset + CHUNK_SIZE);
+            const arrayBuffer = await slice.arrayBuffer();
+            ftDataChannel.send(arrayBuffer);
+
+            offset += arrayBuffer.byteLength;
+            sentOverallBytes += arrayBuffer.byteLength;
+
+            const filePct = Math.min(100, Math.round((offset / file.size) * 100));
+            const overallPct = Math.min(100, Math.round((sentOverallBytes / totalBytes) * 100));
+
+            statusText.innerText = `傳送中 (${i + 1}/${totalFiles})：${file.name} [${filePct}%]`;
+            progressBar.style.width = overallPct + '%';
+          }
+
+          ftDataChannel.send(JSON.stringify({
+            type: 'file-done',
+            name: file.name,
+            index: i + 1,
+            total: totalFiles
+          }));
+        }
+
+        ftDataChannel.send(JSON.stringify({
+          type: 'batch-done',
+          total: totalFiles
+        }));
+
+        statusText.innerText = `✅ 全部 ${totalFiles} 個檔案已全數成功傳送至大屏！`;
+        progressBar.style.width = '100%';
+        setTimeout(() => {
+          clearMobileSelectedFiles();
+          progressBox.style.display = 'none';
+          sendBtn.disabled = false;
+        }, 1500);
+
+      } catch (err) {
+        console.error("傳送檔案出錯:", err);
+        alert('傳送過程中發生錯誤：' + err.message);
+        progressBox.style.display = 'none';
+        sendBtn.disabled = false;
+      }
+    };
+
+    // 監聽大屏傳送請求 (當大屏端要傳檔案給手機，自動打通通道)
+    function listenToScreenFtRequests() {
+      const screenId = getScreenId(false);
+      if (!screenId) return;
+      if (ftReqRef) off(ftReqRef);
+      ftReqRef = ref(db, `screens/${screenId}/fileTransfer/request`);
+      onValue(ftReqRef, (snap) => {
+        const val = snap.val();
+        if (val && val.timestamp) {
+          console.log("偵測到大屏請求連線，自動打通通道...");
+          ensureMobileFtConnection(false);
+        }
+      });
+    }
+
+    // 監聽切換到檔案傳輸頁籤自動打通通道（靜默檢查，未輸房間號不跳提示）
+    const originalSwitchTab = window.switchTab;
+    window.switchTab = function(tabId, btn) {
+      originalSwitchTab(tabId, btn);
+      if (tabId === 'file-tab') {
+        ensureMobileFtConnection(false);
+      }
+    };
+
+
+    // ==========================================
+    // 🌐 監聽來自大屏的網頁推送 (網頁雙向推送)
+    // ==========================================
+
+    window.openLatestIncomingUrl = function() {
+      if (latestIncomingUrl && latestIncomingUrl.url) {
+        window.open(latestIncomingUrl.url, '_blank');
+        const toast = document.getElementById('mobile-toast');
+        if (toast) toast.style.display = 'none';
+      }
+    };
+
+    window.copyLatestIncomingUrl = function() {
+      if (latestIncomingUrl && latestIncomingUrl.url) {
+        navigator.clipboard.writeText(latestIncomingUrl.url).then(() => {
+          alert('已成功複製網址到剪貼簿：' + latestIncomingUrl.url);
+        }).catch(() => {
+          prompt('請手動複製網址：', latestIncomingUrl.url);
+        });
+      }
+    };
+
+    function listenToIncomingUrlsFromScreen() {
+      const screenId = getScreenId(false);
+      if (!screenId) return;
+      if (pushedUrlRef) off(pushedUrlRef);
+
+      pushedUrlRef = ref(db, `screens/${screenId}/pushedUrlToMobile`);
+      onValue(pushedUrlRef, (snap) => {
+        const val = snap.val();
+        if (!val || !val.url) return;
+
+        // 若是新發送的網址 (timestamp 比上次處理的更新)
+        if (val.timestamp && val.timestamp > lastHandledPushedUrlTime) {
+          lastHandledPushedUrlTime = val.timestamp;
+          latestIncomingUrl = val;
+
+          // 更新網址分頁內的卡片資訊
+          const box = document.getElementById('incoming-url-box');
+          const titleEl = document.getElementById('incoming-url-title');
+          const linkEl = document.getElementById('incoming-url-link');
+          const timeEl = document.getElementById('incoming-url-time');
+
+          if (box) {
+            box.style.display = 'block';
+            titleEl.innerText = val.title || '大屏分享的網頁';
+            linkEl.innerText = val.url;
+            timeEl.innerText = new Date(val.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          }
+
+          // 彈出 Toast 提示
+          const toast = document.getElementById('mobile-toast');
+          const toastText = document.getElementById('mobile-toast-text');
+          if (toast && toastText) {
+            toastText.innerText = (val.title ? `【${val.title}】\n` : '') + val.url;
+            toast.style.display = 'block';
+          }
+
+          // 自動儲存到歷史推送紀錄中
+          saveToHistory(val.url, (val.title || val.url) + ' (大屏推送)');
+        }
+      });
+    }
+
+    // ==========================================
+    // 🔄 照片 / PDF 自動輪播控制模組
+    // ==========================================
+    let slideshowPlaying = false;
+    let slideshowIntervalSec = 5;
+    let slideshowLoop = true;
+    let slideshowTimer = null;
+
+    function getSlideshowTotalCount() {
+      if (currentMediaSubtype === 'photo' && photoList.length > 1) return photoList.length;
+      if (currentMediaSubtype === 'pdf' && pdfDoc && pdfDoc.numPages > 1) return pdfDoc.numPages;
+      return 0;
+    }
+
+    function updateSlideshowBarVisibility() {
+      const bar = document.getElementById('slideshow-control-bar');
+      if (!bar) return;
+      bar.style.display = getSlideshowTotalCount() > 1 ? 'block' : 'none';
+    }
+
+    function updateSlideshowControlUI() {
+      const btn = document.getElementById('mobile-slideshow-btn');
+      const sel = document.getElementById('slideshow-interval-select');
+      const loopCb = document.getElementById('slideshow-loop-checkbox');
+      if (btn) {
+        btn.classList.toggle('playing', slideshowPlaying);
+        btn.innerText = slideshowPlaying ? `⏸️ 暫停輪播 (${slideshowIntervalSec}s)` : '▶️ 自動輪播';
+      }
+      if (sel && String(sel.value) !== String(slideshowIntervalSec)) {
+        sel.value = String(slideshowIntervalSec);
+      }
+      if (loopCb) loopCb.checked = slideshowLoop;
+      updateSlideshowBarVisibility();
+    }
+
+    function stopLocalSlideshowTimer() {
+      if (slideshowTimer) {
+        clearInterval(slideshowTimer);
+        slideshowTimer = null;
+      }
+    }
+
+    function syncSlideshowStateToFirebase() {
+      const screenId = getScreenId(false);
+      if (!screenId || !ensureRoomAuthorized(false)) return;
+      update(ref(db, `screens/${screenId}`), {
+        slideshow: {
+          playing: slideshowPlaying,
+          intervalSec: slideshowIntervalSec,
+          loop: slideshowLoop,
+          senderId: mobileClientId,
+          updatedAt: Date.now()
+        }
+      });
+    }
+
+    function advanceSlideshowOneStep() {
+      if (activePadPinching || isRoomBlockedByLock()) return;
+      if (currentMediaSubtype === 'photo' && photoList.length > 1) {
+        if (currentPhotoIndex + 1 < photoList.length) {
+          sendPhotoIndex(currentPhotoIndex + 1, true);
+        } else if (slideshowLoop) {
+          sendPhotoIndex(0, true);
+        } else {
+          stopLocalSlideshow(true);
+        }
+      } else if (currentMediaSubtype === 'pdf' && pdfDoc && pdfDoc.numPages > 1) {
+        if (currentPdfPage < pdfDoc.numPages) {
+          currentPdfPage++;
+          renderAndSendPdfPage(currentPdfPage, true);
+        } else if (slideshowLoop) {
+          currentPdfPage = 1;
+          renderAndSendPdfPage(1, true);
+        } else {
+          stopLocalSlideshow(true);
+        }
+      } else {
+        stopLocalSlideshow(true);
+      }
+    }
+
+    function restartSlideshowTimerIfPlaying() {
+      stopLocalSlideshowTimer();
+      if (!slideshowPlaying || getSlideshowTotalCount() <= 1) return;
+      slideshowTimer = setInterval(advanceSlideshowOneStep, Math.max(1, slideshowIntervalSec) * 1000);
+    }
+
+    function stopLocalSlideshow(syncRemote = true) {
+      const wasPlaying = slideshowPlaying;
+      slideshowPlaying = false;
+      stopLocalSlideshowTimer();
+      updateSlideshowControlUI();
+      if (syncRemote && wasPlaying) {
+        syncSlideshowStateToFirebase();
+      }
+    }
+
+    window.toggleSlideshow = function() {
+      if (!ensureRoomAuthorized(true)) return;
+      if (getSlideshowTotalCount() <= 1) {
+        alert('請先在「媒體」頁籤上傳 2 張以上照片或多頁 PDF！');
+        return;
+      }
+      slideshowPlaying = !slideshowPlaying;
+      updateSlideshowControlUI();
+      restartSlideshowTimerIfPlaying();
+      syncSlideshowStateToFirebase();
+    };
+
+    window.onSlideshowSettingChanged = function() {
+      const sel = document.getElementById('slideshow-interval-select');
+      const loopCb = document.getElementById('slideshow-loop-checkbox');
+      slideshowIntervalSec = sel ? Math.max(1, Number(sel.value) || 5) : 5;
+      slideshowLoop = loopCb ? !!loopCb.checked : true;
+      updateSlideshowControlUI();
+      restartSlideshowTimerIfPlaying();
+      syncSlideshowStateToFirebase();
+    };
+
+    function listenToSlideshowState() {
+      const screenId = getScreenId(false);
+      if (!screenId) return;
+      if (mobileSlideshowRef) off(mobileSlideshowRef);
+      mobileSlideshowRef = ref(db, `screens/${screenId}/slideshow`);
+      onValue(mobileSlideshowRef, (snap) => {
+        const val = snap.val();
+        if (!val || typeof val !== 'object') {
+          slideshowPlaying = false;
+          stopLocalSlideshowTimer();
+          updateSlideshowControlUI();
+          return;
+        }
+        slideshowPlaying = !!val.playing && getSlideshowTotalCount() > 1;
+        slideshowIntervalSec = Number(val.intervalSec) || 5;
+        slideshowLoop = val.loop !== false;
+        updateSlideshowControlUI();
+        restartSlideshowTimerIfPlaying();
+      });
+    }
+
+    // ==========================================
+    // 🎵 YouTube 背景音樂遠端控制模組
+    // ==========================================
+    let currentMobileMusicState = null;
+    let mobileMusicVolTimer = null;
+
+    function parseYouTubeUrl(rawUrl) {
+      if (!rawUrl) return null;
+      let u;
+      try {
+        u = new URL(/^https?:\/\//i.test(rawUrl.trim()) ? rawUrl.trim() : 'https://' + rawUrl.trim());
+      } catch (e) {
+        return null;
+      }
+      const host = u.hostname.replace(/^www\./, '').toLowerCase();
+      if (!['youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtu.be', 'youtube-nocookie.com'].includes(host)) {
+        return null;
+      }
+      let videoId = null;
+      const listId = u.searchParams.get('list') || null;
+      if (host === 'youtu.be') {
+        videoId = u.pathname.replace(/^\//, '').split('/')[0] || null;
+      } else if (u.searchParams.get('v')) {
+        videoId = u.searchParams.get('v');
+      } else {
+        const m = u.pathname.match(/\/(?:embed|shorts|live|v)\/([\w-]{11})/);
+        if (m) videoId = m[1];
+      }
+      if (videoId && !/^[\w-]{11}$/.test(videoId)) videoId = null;
+      if (!videoId && !listId) return null;
+      return { videoId, listId };
+    }
+
+    function loadMusicHistory() {
+      const history = JSON.parse(localStorage.getItem('pushedMusicHistory') || '[]');
+      const select = document.getElementById('music-history-select');
+      if (!select) return;
+      select.innerHTML = '<option value="">-- 點擊選擇過往播放過的音樂 --</option>';
+      history.forEach(item => {
+        const opt = document.createElement('option');
+        opt.value = item.url;
+        opt.dataset.name = item.name || '';
+        const label = item.name || item.url;
+        opt.textContent = label.length > 32 ? label.substring(0, 29) + '...' : label;
+        select.appendChild(opt);
+      });
+    }
+
+    function saveMusicHistory(url, name) {
+      if (!url) return;
+      let history = JSON.parse(localStorage.getItem('pushedMusicHistory') || '[]');
+      history = history.filter(item => item.url !== url);
+      history.unshift({ url, name: name || '' });
+      if (history.length > 15) history = history.slice(0, 15);
+      localStorage.setItem('pushedMusicHistory', JSON.stringify(history));
+      loadMusicHistory();
+    }
+
+    window.selectMusicHistory = function(url) {
+      if (!url) return;
+      document.getElementById('music-url-input').value = url;
+      const sel = document.getElementById('music-history-select');
+      const opt = sel.options[sel.selectedIndex];
+      document.getElementById('music-name-input').value = (opt && opt.dataset.name) ? opt.dataset.name : '';
+    };
+
+    window.clearMusicHistory = function() {
+      if (confirm('確定要清空手機儲存的音樂歷史紀錄嗎？')) {
+        localStorage.removeItem('pushedMusicHistory');
+        document.getElementById('music-url-input').value = '';
+        document.getElementById('music-name-input').value = '';
+        loadMusicHistory();
+      }
+    };
+
+    function updateMobileMusicRemoteUI() {
+      const box = document.getElementById('mobile-music-remote');
+      if (!box) return;
+      if (!currentMobileMusicState || !currentMobileMusicState.active) {
+        box.style.display = 'none';
+        return;
+      }
+      box.style.display = 'block';
+      const isPlaying = currentMobileMusicState.playing !== false;
+      const isLoop = currentMobileMusicState.loop !== false;
+      const vol = typeof currentMobileMusicState.volume === 'number' ? currentMobileMusicState.volume : 80;
+
+      const statusBadge = document.getElementById('mobile-music-status-badge');
+      const loopBadge = document.getElementById('mobile-music-loop-badge');
+      const titleEl = document.getElementById('mobile-music-title');
+      const playBtn = document.getElementById('mobile-music-play-btn');
+      const loopBtn = document.getElementById('mobile-music-loop-btn');
+      const volSlider = document.getElementById('mobile-music-vol');
+      const volLabel = document.getElementById('mobile-music-vol-label');
+
+      if (statusBadge) {
+        statusBadge.innerText = isPlaying ? '▶️ 大屏播放中' : '⏸️ 已暫停';
+        statusBadge.style.color = isPlaying ? '#15803d' : '#b45309';
+      }
+      if (loopBadge) loopBadge.innerText = isLoop ? '🔁 循環開' : '🔁 循環關';
+      if (titleEl) titleEl.innerText = currentMobileMusicState.title || currentMobileMusicState.rawUrl || 'YouTube 音樂';
+      if (playBtn) {
+        playBtn.innerText = isPlaying ? '⏸️ 暫停' : '▶️ 繼續播放';
+        playBtn.style.background = isPlaying ? '#0ea5e9' : '#22c55e';
+      }
+      if (loopBtn) {
+        loopBtn.innerText = isLoop ? '🔁 循環：開' : '🔁 循環：關';
+        loopBtn.style.background = isLoop ? '#10b981' : '#64748b';
+      }
+      if (volSlider && document.activeElement !== volSlider) volSlider.value = vol;
+      if (volLabel) volLabel.innerText = `${vol}%`;
+    }
+
+    function listenToScreenMusicState() {
+      const screenId = getScreenId(false);
+      if (!screenId) return;
+      if (mobileMusicRef) off(mobileMusicRef);
+      mobileMusicRef = ref(db, `screenMusic/${screenId}`);
+      onValue(mobileMusicRef, (snap) => {
+        currentMobileMusicState = snap.val();
+        updateMobileMusicRemoteUI();
+      });
+    }
+
+    window.playYoutubeMusicOnScreen = function() {
+      if (!ensureRoomAuthorized(true)) return;
+      const screenId = getScreenId(false); if (!screenId) return;
+      const rawUrl = document.getElementById('music-url-input').value.trim();
+      const customName = document.getElementById('music-name-input').value.trim();
+      if (!rawUrl) {
+        alert('請先貼上 YouTube 歌曲或播放清單連結！');
+        return;
+      }
+      const parsed = parseYouTubeUrl(rawUrl);
+      if (!parsed) {
+        alert('無法辨識此網址，請貼上有效的 YouTube 或 YouTube Music 連結（例如 youtube.com、youtu.be 或播放清單）。');
+        return;
+      }
+      const normalizedUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : 'https://' + rawUrl;
+      saveMusicHistory(normalizedUrl, customName);
+      const prevVol = (currentMobileMusicState && typeof currentMobileMusicState.volume === 'number') ? currentMobileMusicState.volume : 80;
+      const prevLoop = currentMobileMusicState ? currentMobileMusicState.loop !== false : true;
+      const now = Date.now();
+      set(ref(db, `screenMusic/${screenId}`), {
+        active: true,
+        videoId: parsed.videoId || null,
+        listId: parsed.listId || null,
+        rawUrl: normalizedUrl,
+        customTitle: !!customName,
+        title: customName || (parsed.listId && !parsed.videoId ? 'YouTube 播放清單' : 'YouTube 音樂'),
+        playing: true,
+        loop: prevLoop,
+        volume: prevVol,
+        senderId: mobileClientId,
+        playNonce: now,
+        updatedAt: now
+      });
+    };
+
+    window.toggleMobileMusicPlay = function() {
+      if (!ensureRoomAuthorized(true) || !currentMobileMusicState || !currentMobileMusicState.active) return;
+      const screenId = getScreenId(false); if (!screenId) return;
+      update(ref(db, `screenMusic/${screenId}`), {
+        playing: !currentMobileMusicState.playing,
+        senderId: mobileClientId,
+        updatedAt: Date.now()
+      });
+    };
+
+    window.toggleMobileMusicLoop = function() {
+      if (!ensureRoomAuthorized(true) || !currentMobileMusicState || !currentMobileMusicState.active) return;
+      const screenId = getScreenId(false); if (!screenId) return;
+      update(ref(db, `screenMusic/${screenId}`), {
+        loop: currentMobileMusicState.loop === false,
+        senderId: mobileClientId,
+        updatedAt: Date.now()
+      });
+    };
+
+    window.onMobileMusicVolumeInput = function(val) {
+      const vol = Math.min(Math.max(0, Number(val) || 0), 100);
+      const label = document.getElementById('mobile-music-vol-label');
+      if (label) label.innerText = `${vol}%`;
+      if (!ensureRoomAuthorized(false) || !currentMobileMusicState || !currentMobileMusicState.active) return;
+      const screenId = getScreenId(false); if (!screenId) return;
+      currentMobileMusicState.volume = vol;
+      clearTimeout(mobileMusicVolTimer);
+      mobileMusicVolTimer = setTimeout(() => {
+        update(ref(db, `screenMusic/${screenId}`), {
+          volume: vol,
+          senderId: mobileClientId,
+          updatedAt: Date.now()
+        });
+      }, 120);
+    };
+
+    window.stopMobileMusic = function() {
+      if (!ensureRoomAuthorized(true)) return;
+      const screenId = getScreenId(false); if (!screenId) return;
+      remove(ref(db, `screenMusic/${screenId}`));
+    };
+
+    // 頁面所有變數與函式就緒後再統一啟動初始化監聽
+    loadHistory();
+    loadMusicHistory();
+    onRoomIdChanged();
+
+    // 🌟 PWA Service Worker 註冊與安裝引導
+    (function initMobilePwa() {
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js').catch(err => console.warn('SW 註冊失敗:', err));
+        });
+      }
+
+      const installBtn = document.getElementById('mobile-pwa-install-btn');
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      let deferredMobilePrompt = null;
+
+      if (!isStandalone && isIos && installBtn) {
+        installBtn.style.display = 'inline-flex';
+      }
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredMobilePrompt = e;
+        if (!isStandalone && installBtn) installBtn.style.display = 'inline-flex';
+      });
+
+      window.addEventListener('appinstalled', () => {
+        deferredMobilePrompt = null;
+        if (installBtn) installBtn.style.display = 'none';
+      });
+
+      window.triggerMobilePwaInstall = async function() {
+        if (deferredMobilePrompt) {
+          deferredMobilePrompt.prompt();
+          const { outcome } = await deferredMobilePrompt.userChoice;
+          if (outcome === 'accepted' && installBtn) installBtn.style.display = 'none';
+          deferredMobilePrompt = null;
+        } else if (isIos) {
+          alert('iPhone / iPad 安裝步驟：\n1. 點擊 Safari 底部的「分享 ⬆️」按鈕\n2. 往下滑選擇「加入主畫面」\n即可像原生 App 一樣從桌面直接開啟！');
+        }
+      };
+    })();
+
+</script>
+</body>
+</html>
