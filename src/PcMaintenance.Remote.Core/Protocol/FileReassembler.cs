@@ -22,10 +22,17 @@ public sealed class FileReassembler : IDisposable
         public required string TempPath;
     }
 
+    /// <summary>
+    /// 預設收檔資料夾：使用者的「下載\遠端協助收到的檔案」。不放在程式旁邊——安裝在 Program Files 時，
+    /// 一般權限寫不進程式資料夾。
+    /// </summary>
+    public static string DefaultDirectory =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "遠端協助收到的檔案");
+
+    /// <summary>資料夾等真的收到檔案才建立；建不起來只會略過那個檔案，不影響連線。</summary>
     public FileReassembler(string directory)
     {
         _dir = directory;
-        Directory.CreateDirectory(_dir);
     }
 
     public void Handle(byte[] payload)
@@ -52,6 +59,7 @@ public sealed class FileReassembler : IDisposable
         string temp = Path.Combine(_dir, stem[..Math.Min(stem.Length, 180)]);
         try
         {
+            Directory.CreateDirectory(_dir);
             var fs = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None);
             _active[id] = new Incoming { Name = safe, Stream = fs, TempPath = temp };
         }

@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- 遠端協助的被控端視窗程式：顯示這台的代碼與一次性密碼，在區網等資訊人員連線，連入時請使用者按允許。
+       由被控端安裝程式（installer\build-remote-agent.ps1）另外打包，不在電腦維護工具的安裝檔內。 -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>RemoteAssistAgent</AssemblyName>
+    <RootNamespace>PcMaintenance.Remote.AgentApp</RootNamespace>
+    <Version>0.2.0</Version>
+    <AssemblyTitle>遠端協助（被控端）</AssemblyTitle>
+    <Product>電腦維護工具 遠端協助被控端</Product>
+    <ApplicationIcon>..\PcMaintenance.App\Assets\app.ico</ApplicationIcon>
+    <PlatformTarget>x64</PlatformTarget>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\PcMaintenance.Remote.Agent\PcMaintenance.Remote.Agent.csproj" />
+  </ItemGroup>
+
+</Project>

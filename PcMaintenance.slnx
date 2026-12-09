@@ -2,8 +2,14 @@
   <Folder Name="/src/">
     <Project Path="src/PcMaintenance.App/PcMaintenance.App.csproj" />
     <Project Path="src/PcMaintenance.Core/PcMaintenance.Core.csproj" />
+    <Project Path="src/PcMaintenance.Remote.Agent/PcMaintenance.Remote.Agent.csproj" />
+    <Project Path="src/PcMaintenance.Remote.AgentApp/PcMaintenance.Remote.AgentApp.csproj" />
+    <Project Path="src/PcMaintenance.Remote.Core/PcMaintenance.Remote.Core.csproj" />
+    <Project Path="src/PcMaintenance.Remote.Viewer/PcMaintenance.Remote.Viewer.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/PcMaintenance.Core.Tests/PcMaintenance.Core.Tests.csproj" />
+    <Project Path="tests/PcMaintenance.Remote.Agent.Tests/PcMaintenance.Remote.Agent.Tests.csproj" />
+    <Project Path="tests/PcMaintenance.Remote.Core.Tests/PcMaintenance.Remote.Core.Tests.csproj" />
   </Folder>
 </Solution>

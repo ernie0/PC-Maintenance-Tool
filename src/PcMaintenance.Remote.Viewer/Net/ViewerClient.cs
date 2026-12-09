@@ -20,8 +20,7 @@ public sealed class ViewerClient : IDisposable
 {
     private readonly H264Decoder _decoder = new();
     private readonly FileReassembler _incoming = new(
-        Environment.GetEnvironmentVariable("PCM_VIEWER_DOWNLOADS")
-        ?? Path.Combine(AppContext.BaseDirectory, "下載"));
+        Environment.GetEnvironmentVariable("PCM_VIEWER_DOWNLOADS") ?? FileReassembler.DefaultDirectory);
     private ISecureLink? _link;
     private int _latestMove = -1; // 合流用：打包的 (nx<<16 | ny)，-1 代表沒有待送的滑鼠移動
     private int _displayW, _displayH;
@@ -41,24 +40,46 @@ public sealed class ViewerClient : IDisposable
     public event Action<string, IReadOnlyList<RemoteEntry>>? RemoteFilesReceived;
     /// <summary>經伺服器連線獲被控端同意時觸發：(是否隱藏進行, 本次是否完成配對)。</summary>
     public event Action<bool, bool>? SessionGranted;
+    /// <summary>區網直連：密碼正確，正在等被控端的使用者按「允許」。</summary>
+    public event Action? AwaitingConsent;
+    /// <summary>區網直連驗證通過：參數為重連票（斷線後自動重連用；舊版被控端不驗證時為 null）。</summary>
+    public event Action<string?>? Authorized;
 
-    /// <summary>區網直連被控端並持續接收，直到連線關閉或取消。</summary>
-    public async Task RunAsync(string host, int port, CancellationToken ct)
+    /// <summary>
+    /// 區網直連被控端並持續接收，直到連線關閉或取消。交握後先送連線驗證（密碼或重連票），
+    /// 被控端拒絕時丟 <see cref="SessionRejectedException"/>。
+    /// </summary>
+    public async Task RunAsync(string host, int port, CancellationToken ct, DirectAuthRequest? auth = null)
     {
         using var tcp = new TcpClient();
         await tcp.ConnectAsync(host, port, ct).ConfigureAwait(false);
         tcp.NoDelay = true;
 
         using var link = await SecureSession.HandshakeAsync(tcp.GetStream(), isInitiator: true, ct).ConfigureAwait(false);
-        await RunWithLinkAsync(link, ct).ConfigureAwait(false);
+        VerificationCodeReady?.Invoke(link.VerificationCode); // 等對方按允許時就要能核對
+
+        DirectAuthOutcome outcome;
+        try
+        {
+            outcome = await DirectAuth.AuthenticateAsync(link, auth ?? new DirectAuthRequest(),
+                () => AwaitingConsent?.Invoke(), ct).ConfigureAwait(false);
+        }
+        catch (DirectAuthRejectedException ex) { throw new SessionRejectedException(ex.Message); }
+
+        Authorized?.Invoke(outcome.ResumeTicket);
+        await RunWithLinkAsync(link, ct, outcome.PendingFrame).ConfigureAwait(false);
     }
 
-    /// <summary>用一條已建立好的加密連線（直連或經伺服器轉送）持續接收。</summary>
-    public async Task RunWithLinkAsync(ISecureLink link, CancellationToken ct)
+    /// <summary>
+    /// 用一條已建立好的加密連線（直連或經伺服器轉送）持續接收。
+    /// firstFrame 是驗證時已先收到的資料框（舊版被控端），會先處理。
+    /// </summary>
+    public async Task RunWithLinkAsync(ISecureLink link, CancellationToken ct, (FrameType Type, byte[] Payload)? firstFrame = null)
     {
         _link = link;
         Volatile.Write(ref _latestMove, -1);
         VerificationCodeReady?.Invoke(link.VerificationCode);
+        if (firstFrame is { } pending) Handle(pending.Type, pending.Payload);
 
         using var pumpCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var movePump = MovePumpAsync(pumpCts.Token);

@@ -3,6 +3,7 @@ using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PcMaintenance.App.Services;
+using PcMaintenance.Remote.Core.Discovery;
 using PcMaintenance.Remote.Core.Protocol;
 using PcMaintenance.Remote.Viewer.Net;
 using Vortice.MediaFoundation;
@@ -12,7 +13,9 @@ namespace PcMaintenance.App.ViewModels;
 /// <summary>
 /// 遠端協助分頁：連到員工或工地電腦，看畫面並協助操作。沿用已驗證的 <see cref="ViewerClient"/>
 /// （解碼與收送），這裡只管連線狀態與畫面上的操作。實際畫面繪製與滑鼠鍵盤擷取在 View 的程式碼後置，
-/// 因為那綁在畫面元件上。兩種連法：經 NAS 伺服器挑一台線上電腦，或直接填區網位址。
+/// 因為那綁在畫面元件上。
+/// 主要連法和其他遠端軟體一樣：輸入對方被控端視窗上的 9 碼代碼與 6 碼密碼，程式在區網找到那台再連；
+/// 進階連法：直接填 IP（不同網段時），或經 NAS 伺服器挑一台線上電腦。
 /// </summary>
 public sealed partial class RemoteAssistViewModel : PageViewModel
 {
@@ -20,10 +23,20 @@ public sealed partial class RemoteAssistViewModel : PageViewModel
 
     private readonly AppServices _services;
     private static bool _mediaFoundationStarted;
+    private static readonly TimeSpan FindByCodeTimeout = TimeSpan.FromSeconds(2.5);
+    private static readonly TimeSpan ListTimeout = TimeSpan.FromSeconds(2);
 
     public override string Title => "遠端協助";
     public override string Subtitle => "連到員工或工地電腦，看畫面並協助操作";
 
+    [ObservableProperty] private string _connectCode = "";
+    [ObservableProperty] private string _connectPassword = "";
+    [ObservableProperty] private bool _showAdvanced;
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ConnectByCodeCommand), nameof(SearchLanCommand))]
+    private bool _isSearching;
+    [ObservableProperty] private LanAgent? _selectedLanAgent;
+    [ObservableProperty] private bool _hasLanAgents;
     [ObservableProperty] private string _serverUrl = "";
     [ObservableProperty] private string _adminName = Environment.UserName;
     [ObservableProperty] private string _directHost = "";
@@ -34,8 +47,12 @@ public sealed partial class RemoteAssistViewModel : PageViewModel
     [ObservableProperty] private AgentSummary? _selectedAgent;
     [ObservableProperty] private MonitorDescriptor? _selectedMonitor;
 
+    public ObservableCollection<LanAgent> LanAgents { get; } = [];
     public ObservableCollection<AgentSummary> Agents { get; } = [];
     public ObservableCollection<MonitorDescriptor> Monitors { get; } = [];
+
+    /// <summary>區網直連驗證通過後被控端發的重連票：斷線自動重連時用它，免再輸密碼、免對方再按允許。</summary>
+    private string? _resumeTicket;
 
     /// <summary>目前連線（已連時非 null），View 用它掛畫面與輸入。</summary>
     public ViewerClient? Client { get; private set; }
@@ -72,14 +89,91 @@ public sealed partial class RemoteAssistViewModel : PageViewModel
         Start(client => client.RunViaServerAsync(uri, agent.AgentId, AdminName.Trim(), ct: _cts!.Token));
     }
 
+    private bool CanSearch() => !IsSearching;
+
+    /// <summary>主要連法：用代碼在區網找到對方，再用密碼連線。</summary>
+    [RelayCommand(CanExecute = nameof(CanSearch))]
+    private async Task ConnectByCodeAsync()
+    {
+        string code = LanDiscoveryProtocol.NormalizeCode(ConnectCode);
+        if (!LanDiscoveryProtocol.IsValidCode(code)) { Status = "請輸入對方被控端視窗上的 9 位數代碼"; return; }
+        string password = DigitsOnly(ConnectPassword);
+        if (password.Length != 6) { Status = "請輸入對方被控端視窗上的 6 位數密碼"; return; }
+
+        string shown = LanDiscoveryProtocol.FormatCode(code);
+        IsSearching = true;
+        Status = $"正在區網上尋找代碼 {shown}…";
+        LanAgent? target;
+        try { target = (await LanFinder.FindAsync(code, FindByCodeTimeout)).FirstOrDefault(); }
+        catch (Exception ex) { Status = "搜尋失敗：" + ex.Message; return; }
+        finally { IsSearching = false; }
+
+        if (target is null)
+        {
+            Status = $"區網上找不到代碼 {shown}。請確認對方已開啟被控端、和你在同一個網路；不同網段請改用「進階」直接填 IP。";
+            return;
+        }
+        StartDirect(target.Address.ToString(), target.Port, password, target.Name);
+    }
+
+    /// <summary>列出區網上開著被控端的電腦，選一台就帶入代碼。</summary>
+    [RelayCommand(CanExecute = nameof(CanSearch))]
+    private async Task SearchLanAsync()
+    {
+        IsSearching = true;
+        Status = "正在搜尋區網上開著被控端的電腦…";
+        try
+        {
+            var list = await LanFinder.FindAsync(null, ListTimeout);
+            LanAgents.Clear();
+            foreach (var agent in list) LanAgents.Add(agent);
+            HasLanAgents = LanAgents.Count > 0;
+            SelectedLanAgent = LanAgents.FirstOrDefault();
+            Status = list.Count == 0
+                ? "區網上沒有找到開著被控端的電腦（不同網段的電腦搜尋不到）"
+                : $"找到 {list.Count} 台。選好電腦後，輸入對方視窗上的密碼再按「連線」。";
+        }
+        catch (Exception ex) { Status = "搜尋失敗：" + ex.Message; }
+        finally { IsSearching = false; }
+    }
+
+    partial void OnSelectedLanAgentChanged(LanAgent? value)
+    {
+        if (value is not null) ConnectCode = LanDiscoveryProtocol.FormatCode(value.Code);
+    }
+
+    /// <summary>進階連法：直接填 IP（例如不同網段、區網搜尋不到時）。密碼一樣用上面那一欄。</summary>
     [RelayCommand]
     private void ConnectDirect()
     {
-        if (string.IsNullOrWhiteSpace(DirectHost)) { Status = "請填被控端位址"; return; }
-        if (!int.TryParse(DirectPort, out int port)) { Status = "port 格式錯誤"; return; }
+        if (string.IsNullOrWhiteSpace(DirectHost)) { Status = "請填對方電腦的 IP 位址"; return; }
+        if (!int.TryParse(DirectPort, out int port) || port is < 1 or > 65535) { Status = "port 格式錯誤"; return; }
         var host = DirectHost.Trim();
-        Start(client => client.RunAsync(host, port, _cts!.Token));
+        StartDirect(host, port, DigitsOnly(ConnectPassword), host);
     }
+
+    private void StartDirect(string host, int port, string password, string targetName)
+    {
+        _resumeTicket = null;
+        string admin = AdminName.Trim();
+        Start(client =>
+        {
+            client.AwaitingConsent += () =>
+                Ui(() => Status = $"密碼正確，等 {targetName} 那邊按「允許」…請和對方核對驗證碼");
+            client.Authorized += ticket =>
+            {
+                _resumeTicket = ticket;
+                Ui(() => { Status = $"已連線：{targetName}"; ConnectPassword = ""; }); // 密碼只能用一次，清掉免得誤用
+            };
+            // 斷線重連時改用重連票，對方不用再按一次允許。
+            var auth = _resumeTicket is { } ticket
+                ? new DirectAuthRequest { AdminName = admin, ResumeTicket = ticket }
+                : new DirectAuthRequest { AdminName = admin, Password = password };
+            return client.RunAsync(host, port, _cts!.Token, auth);
+        });
+    }
+
+    private static string DigitsOnly(string? text) => new((text ?? "").Where(char.IsAsciiDigit).ToArray());
 
     [RelayCommand]
     private void Disconnect() => _cts?.Cancel();
