@@ -240,7 +240,7 @@ PcMaintenance-Setup-0.8.1.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SETTINGS
 ## 已知限制
 
 - 遠端協助：目前的被控端只支援區網直連，啟動後會顯示一個視窗；不同網段被隔離、或被控電腦的防火牆擋住 TCP 18010 時連不上。被控端以一般權限執行，被控電腦出現 UAC 權限視窗、鎖定畫面或登入畫面時看不到也無法操作，以系統管理員身分執行的視窗看得到但無法操作。沒有聲音，剪貼簿只同步文字。轉送伺服器與經伺服器連線的被控端還沒有提供。
-- 傳屏大屏：要把網頁部署成 https 網站並設定 Firebase，手機才連得上；網頁會從 www.gstatic.com 載入 Firebase 程式庫，公司網路擋住時無法配對。「設定 Firebase」改的是安裝資料夾裡的那份，只影響本機預覽、需要系統管理員、升級時會被新版覆蓋，「設定與部署」區塊的提示也只檢查這一份。網頁的介面與功能照上游原樣，不在本工具控制內。
+- 傳屏大屏：要把網頁部署成 https 網站並設定 Firebase，手機才連得上；網頁會從 www.gstatic.com 載入 Firebase 程式庫，公司網路擋住時無法配對。「設定 Firebase」改的是安裝資料夾裡的那份，只影響本機預覽、需要系統管理員、升級時會被新版覆蓋，「設定與部署」區塊的提示也只檢查這一份。網頁的介面與功能照上游原樣（只拿掉頁尾的作者署名連結），不在本工具控制內。
 - 軟體更新要靠 Windows 的套件管理員 winget（Windows 10 1809 以後、Windows 11 從 Microsoft Store 的「應用程式安裝程式」取得；LTSC 版與 Windows Server 沒有），而且只找得到 winget 軟體來源裡有的軟體。
 - 「多台電腦」只看得到各台電腦匯出檔裡有的欄位：0.5.0 以前匯出的檔案沒有「磁碟空間」，0.4.0 以前的也沒有更新、裝置與安全性欄位，這些欄位會顯示「—」，各台電腦換成新版再匯出一次即可。資料多新，取決於各台電腦多久匯出一次；超過 14 天沒有新檔案的電腦會標示「資料已經 N 天沒有更新」。
 - Windows 11 升級檢查只在 Windows 10 電腦上做。處理器優先採用 Windows 自己的相容性檢查結果（登錄中的 Appraiser 紀錄）；沒有這份紀錄時依型號判斷（Intel 第 8 代以後、AMD Ryzen 2000 系列以後），Pentium、Celeron、Xeon 等判斷不了的會顯示「無法判斷」，請用 Microsoft 的「電腦健康情況檢查」確認。
@@ -268,7 +268,7 @@ PcMaintenance-Setup-0.8.1.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SETTINGS
 
 以 [MIT 授權](LICENSE)釋出。安裝檔內含的第三方元件（完整版內含 .NET 執行環境，以及 CommunityToolkit.Mvvm、遠端協助用的 Vortice 與 SharpGen.Runtime 等套件，和傳屏大屏內嵌的網頁）的授權聲明見 [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)，安裝後也放在程式資料夾。
 
-傳屏大屏內嵌開源專案 [班務大屏傳屏助手（screen-remote）](https://github.com/huahua718-creator/screen-remote) 的網頁原始檔（作者：華爸的數位魔法；上游 README 聲明採用 MIT），除了 `firebase-config.js` 換成佔位值以外沒有修改，出處見 [ATTRIBUTION.md](src/PcMaintenance.App/Assets/screencast/ATTRIBUTION.md)。
+傳屏大屏內嵌開源專案 [班務大屏傳屏助手（screen-remote）](https://github.com/huahua718-creator/screen-remote) 的網頁原始檔（作者：華爸的數位魔法；上游 README 聲明採用 MIT），除了 `firebase-config.js` 換成佔位值、拿掉頁尾的作者署名連結以外沒有修改，作者與授權聲明保留在 THIRD-PARTY-NOTICES.txt，出處見 [ATTRIBUTION.md](src/PcMaintenance.App/Assets/screencast/ATTRIBUTION.md)。
 
 網路頁的功能規劃參考了 [Sniffnet](https://github.com/GyulyVGC/sniffnet)（MIT／Apache-2.0）：依程式分流量、依連接埠標示服務、可疑 IP 清單、區域網路裝置。程式碼為獨立撰寫，沒有使用 Sniffnet 的程式碼或資料檔。遠端協助的功能規劃參考了 [RustDesk](https://github.com/rustdesk/rustdesk) 等遠端桌面軟體，程式碼同樣為獨立撰寫，沒有使用它們的程式碼。
 
