@@ -1,0 +1,38 @@
+<Window x:Class="PcMaintenance.Remote.AgentApp.ConsentWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="遠端連線要求" Width="420" SizeToContent="Height" ResizeMode="NoResize" Topmost="True"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="True"
+        Background="{StaticResource WindowBrush}" Foreground="{StaticResource TextBrush}"
+        FontFamily="Microsoft JhengHei UI" FontSize="14"
+        TextOptions.TextFormattingMode="Display" UseLayoutRounding="True">
+    <StackPanel Margin="22,20,22,18">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="&#xE7BA;" Style="{StaticResource IconText}" FontSize="22" Foreground="{StaticResource AmberTextBrush}"
+                       VerticalAlignment="Top" Margin="0,2,10,0" />
+            <StackPanel Grid.Column="1">
+                <TextBlock x:Name="TitleText" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock Text="允許後，對方能看到你的螢幕、操作滑鼠和鍵盤。" Style="{StaticResource SubtleText}" Margin="0,6,0,0" />
+            </StackPanel>
+        </Grid>
+
+        <ContentControl Style="{StaticResource Card}" Margin="0,14,0,0">
+            <StackPanel>
+                <TextBlock Text="驗證碼" Style="{StaticResource SubtleText}" />
+                <TextBlock x:Name="CodeText" Style="{StaticResource BigDigits}" />
+                <TextBlock Text="請和對方核對。數字不一樣時請按「拒絕」。" Style="{StaticResource SubtleText}" FontSize="13" Margin="0,4,0,0" />
+            </StackPanel>
+        </ContentControl>
+
+        <TextBlock x:Name="SourceText" Style="{StaticResource SubtleText}" FontSize="12" Margin="2,10,0,0" />
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button x:Name="DenyButton" Style="{StaticResource SecondaryButton}" MinWidth="104" IsCancel="True" Click="OnDenyClick" />
+            <Button Content="允許" Style="{StaticResource PrimaryButton}" MinWidth="104" Margin="10,0,0,0" Click="OnAllowClick" />
+        </StackPanel>
+    </StackPanel>
+</Window>

@@ -32,4 +32,7 @@ public enum FrameType : byte
 
     /// <summary>遠端檔案瀏覽：清單要求／清單回應／拉檔要求（配合 <see cref="FileChunk"/> 回傳）。</summary>
     RemoteFiles = 10,
+
+    /// <summary>區網直連的連線驗證：控制端送密碼或重連票，被控端回等待／通過／拒絕。見 <see cref="DirectAuth"/>。</summary>
+    Auth = 11,
 }

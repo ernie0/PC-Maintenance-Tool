@@ -1,0 +1,64 @@
+<Window x:Class="PcMaintenance.Remote.AgentApp.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="遠端協助（被控端）" Width="460" SizeToContent="Height" ResizeMode="CanMinimize"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource WindowBrush}" Foreground="{StaticResource TextBrush}"
+        FontFamily="Microsoft JhengHei UI" FontSize="14"
+        TextOptions.TextFormattingMode="Display" UseLayoutRounding="True">
+    <StackPanel Margin="20,18,20,16">
+        <!-- 標題 -->
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+            <Border Width="40" Height="40" CornerRadius="10" Background="{StaticResource LogoBrush}">
+                <TextBlock Text="&#xE703;" Style="{StaticResource IconText}" FontSize="20" Foreground="White" HorizontalAlignment="Center" />
+            </Border>
+            <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                <TextBlock Text="遠端協助" FontSize="18" FontWeight="SemiBold" />
+                <TextBlock Text="讓資訊人員看到並協助操作這台電腦" Style="{StaticResource SubtleText}" FontSize="13" />
+            </StackPanel>
+        </StackPanel>
+
+        <!-- 代碼與密碼 -->
+        <ContentControl Style="{StaticResource Card}">
+            <StackPanel>
+                <TextBlock Text="這台電腦的代碼" Style="{StaticResource SubtleText}" />
+                <TextBlock x:Name="CodeText" Style="{StaticResource BigDigits}" Margin="0,2,0,0" />
+                <Border Height="1" Background="{StaticResource DividerBrush}" Margin="0,12,0,12" />
+                <TextBlock Text="密碼（每次連線後自動換新）" Style="{StaticResource SubtleText}" />
+                <Grid Margin="0,2,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="PasswordText" Style="{StaticResource BigDigits}" />
+                    <Button Grid.Column="1" Content="換一組" Style="{StaticResource SecondaryButton}" Click="OnNewPasswordClick"
+                            VerticalAlignment="Center" />
+                </Grid>
+                <Button Content="複製代碼和密碼" Style="{StaticResource SecondaryButton}" Click="OnCopyClick"
+                        HorizontalAlignment="Left" Margin="0,14,0,0" />
+            </StackPanel>
+        </ContentControl>
+
+        <!-- 狀態 -->
+        <Border x:Name="StatusBox" CornerRadius="10" BorderThickness="1" Padding="14,12" Margin="0,12,0,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="StatusIcon" Style="{StaticResource IconText}" VerticalAlignment="Top" Margin="0,2,10,0" />
+                <StackPanel Grid.Column="1">
+                    <TextBlock x:Name="StatusTitle" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock x:Name="StatusDetail" Style="{StaticResource SubtleText}" FontSize="13" Margin="0,2,0,0" />
+                </StackPanel>
+                <Button x:Name="EndButton" Grid.Column="2" Content="中斷連線" Style="{StaticResource DangerButton}" Click="OnEndClick"
+                        VerticalAlignment="Center" Margin="10,0,0,0" Visibility="Collapsed" />
+            </Grid>
+        </Border>
+
+        <TextBlock x:Name="NoticeText" Foreground="{StaticResource AmberTextBrush}" TextWrapping="Wrap" Margin="2,10,0,0"
+                   Visibility="Collapsed" />
+        <TextBlock x:Name="FooterText" Style="{StaticResource SubtleText}" FontSize="12" Margin="2,12,0,0" />
+    </StackPanel>
+</Window>

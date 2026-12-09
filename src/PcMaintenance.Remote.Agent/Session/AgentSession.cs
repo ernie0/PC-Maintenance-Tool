@@ -28,8 +28,7 @@ public sealed class AgentSession : IAsyncDisposable
     private readonly InputInjector _injector = new();
     private readonly ClipboardBridge _clipboard = new();
     private readonly FileReassembler _fileReceiver = new(
-        Environment.GetEnvironmentVariable("PCM_REMOTE_DOWNLOADS")
-        ?? System.IO.Path.Combine(AppContext.BaseDirectory, "收到的檔案"));
+        Environment.GetEnvironmentVariable("PCM_REMOTE_DOWNLOADS") ?? FileReassembler.DefaultDirectory);
     private readonly Channel<(FrameType Type, byte[] Payload)> _outgoing =
         Channel.CreateBounded<(FrameType, byte[])>(new BoundedChannelOptions(32)
         {

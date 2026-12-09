@@ -1,0 +1,84 @@
+using System.Diagnostics;
+using System.Net;
+using System.Runtime.InteropServices;
+using System.Windows;
+using PcMaintenance.Remote.Core.Discovery;
+
+namespace PcMaintenance.Remote.AgentApp;
+
+/// <summary>啟動參數（測試用；正式使用不帶參數）。</summary>
+public sealed record AgentStartup
+{
+    public IPAddress Bind { get; init; } = IPAddress.Any;
+    public int Port { get; init; } = 18010;
+    public int DiscoveryPort { get; init; } = LanDiscoveryProtocol.DefaultPort;
+
+    /// <summary>--bind 127.0.0.1 只接受本機連線（單機測試時不會跳出防火牆詢問）；--port、--discovery-port 改 port。</summary>
+    public static AgentStartup Parse(string[] args)
+    {
+        var result = new AgentStartup();
+        for (int i = 0; i + 1 < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--bind" when IPAddress.TryParse(args[i + 1], out var ip): result = result with { Bind = ip }; break;
+                case "--port" when int.TryParse(args[i + 1], out int p): result = result with { Port = p }; break;
+                case "--discovery-port" when int.TryParse(args[i + 1], out int d): result = result with { DiscoveryPort = d }; break;
+            }
+        }
+        return result;
+    }
+}
+
+public partial class App : Application
+{
+    private Mutex? _singleInstance;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+
+        // 同一個使用者只開一個；再點一次就把已開著的視窗叫到前面。
+        _singleInstance = new Mutex(true, @"Local\PcMaintenanceRemoteAssistAgent", out bool createdNew);
+        if (!createdNew)
+        {
+            BringExistingToFront();
+            Shutdown();
+            return;
+        }
+
+        var window = new MainWindow(AgentStartup.Parse(e.Args));
+        MainWindow = window;
+        window.Show();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        try { _singleInstance?.ReleaseMutex(); } catch (ApplicationException) { }
+        _singleInstance?.Dispose();
+        base.OnExit(e);
+    }
+
+    private static void BringExistingToFront()
+    {
+        using var current = Process.GetCurrentProcess();
+        foreach (var other in Process.GetProcessesByName(current.ProcessName))
+        {
+            using (other)
+            {
+                if (other.Id == current.Id || other.MainWindowHandle == IntPtr.Zero) continue;
+                ShowWindow(other.MainWindowHandle, SwRestore);
+                SetForegroundWindow(other.MainWindowHandle);
+                return;
+            }
+        }
+    }
+
+    private const int SwRestore = 9;
+
+    [DllImport("user32.dll")]
+    private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hWnd);
+}
