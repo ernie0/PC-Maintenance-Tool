@@ -13,17 +13,25 @@ public sealed record AgentStartup
     public int Port { get; init; } = 18010;
     public int DiscoveryPort { get; init; } = LanDiscoveryProtocol.DefaultPort;
 
-    /// <summary>--bind 127.0.0.1 只接受本機連線（單機測試時不會跳出防火牆詢問）；--port、--discovery-port 改 port。</summary>
+    /// <summary>「這台的 IP」改顯示示範位址，只供使用說明書截圖（公開文件不能露出真實位址）。</summary>
+    public bool SampleAddresses { get; init; }
+
+    /// <summary>
+    /// --bind 127.0.0.1 只接受本機連線（單機測試時不會跳出防火牆詢問）；--port、--discovery-port 改 port；
+    /// --sample-addresses 顯示示範位址（說明書截圖用）。
+    /// </summary>
     public static AgentStartup Parse(string[] args)
     {
         var result = new AgentStartup();
-        for (int i = 0; i + 1 < args.Length; i++)
+        for (int i = 0; i < args.Length; i++)
         {
+            string? value = i + 1 < args.Length ? args[i + 1] : null;
             switch (args[i])
             {
-                case "--bind" when IPAddress.TryParse(args[i + 1], out var ip): result = result with { Bind = ip }; break;
-                case "--port" when int.TryParse(args[i + 1], out int p): result = result with { Port = p }; break;
-                case "--discovery-port" when int.TryParse(args[i + 1], out int d): result = result with { DiscoveryPort = d }; break;
+                case "--bind" when IPAddress.TryParse(value, out var ip): result = result with { Bind = ip }; break;
+                case "--port" when int.TryParse(value, out int p): result = result with { Port = p }; break;
+                case "--discovery-port" when int.TryParse(value, out int d): result = result with { DiscoveryPort = d }; break;
+                case "--sample-addresses": result = result with { SampleAddresses = true }; break;
             }
         }
         return result;

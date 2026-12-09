@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Windows;
 using System.Windows.Media;
@@ -21,6 +22,7 @@ public partial class MainWindow : Window
     private readonly AgentListener _listener;
     private readonly LanResponder _responder;
     private readonly CancellationTokenSource _cts = new();
+    private IReadOnlyList<LocalAddress> _addresses = [];
 
     public MainWindow(AgentStartup startup)
     {
@@ -40,10 +42,33 @@ public partial class MainWindow : Window
         CodeText.Text = LanDiscoveryProtocol.FormatCode(_code);
         FooterText.Text = $"版本 {Version}　關閉這個視窗就會停止遠端協助。";
         ShowPassword();
+        ShowAddresses();
         ShowWaiting();
 
+        // 網路有變化（例如 VPN 連上、換 Wi-Fi）就重新列出位址。
+        NetworkChange.NetworkAddressChanged += OnNetworkAddressChanged;
         Loaded += (_, _) => StartServices();
-        Closing += (_, _) => StopServices();
+        Closing += (_, _) =>
+        {
+            NetworkChange.NetworkAddressChanged -= OnNetworkAddressChanged;
+            StopServices();
+        };
+    }
+
+    private void OnNetworkAddressChanged(object? sender, EventArgs e) => Dispatcher.BeginInvoke(ShowAddresses);
+
+    private void ShowAddresses()
+    {
+        if (_startup.SampleAddresses)
+            _addresses = [new(IPAddress.Parse("192.168.1.20"), "乙太網路"), new(IPAddress.Parse("100.101.102.103"), "Tailscale")];
+        else if (!_startup.Bind.Equals(IPAddress.Any))
+            _addresses = [new(_startup.Bind, IPAddress.IsLoopback(_startup.Bind) ? "只接受這台電腦自己連線" : "指定的位址")];
+        else
+            _addresses = LocalAddresses.Current();
+
+        AddressText.Text = _addresses.Count == 0
+            ? "（目前沒有網路連線）"
+            : string.Join(Environment.NewLine, _addresses.Select(a => $"{a.Address}　{a.InterfaceName}"));
     }
 
     private LanAgentInfo Describe() => new()
@@ -165,7 +190,8 @@ public partial class MainWindow : Window
 
     private void OnCopyClick(object sender, RoutedEventArgs e)
     {
-        try { Clipboard.SetText($"遠端協助代碼：{CodeText.Text}　密碼：{PasswordText.Text}"); }
+        string ips = _addresses.Count == 0 ? "" : "　IP：" + string.Join("、", _addresses.Select(a => a.Address));
+        try { Clipboard.SetText($"遠端協助代碼：{CodeText.Text}　密碼：{PasswordText.Text}{ips}"); }
         catch (System.Runtime.InteropServices.ExternalException) { /* 剪貼簿被其他程式占用，略過 */ }
     }
 

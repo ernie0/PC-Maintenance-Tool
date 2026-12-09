@@ -28,11 +28,11 @@ jobs:
       - name: 單元測試
         run: dotnet test tests/PcMaintenance.Core.Tests -c Release --no-build --nologo --logger "trx;LogFileName=results.trx" --results-directory TestResults
 
-      # 遠端協助：協定、加密通道、區網搜尋與連線驗證。被控端的擷取與編碼測試要實體顯示卡，CI 主機沒有，只跑連線關卡。
+      # 遠端協助：協定、加密通道、區網搜尋與連線驗證。被控端的擷取與編碼測試要實體顯示卡，CI 主機沒有，只跑連線關卡與位址篩選。
       - name: 遠端協助單元測試
         run: |
           dotnet test tests/PcMaintenance.Remote.Core.Tests -c Release --no-build --nologo --logger "trx;LogFileName=remote-core.trx" --results-directory TestResults
-          dotnet test tests/PcMaintenance.Remote.Agent.Tests -c Release --no-build --nologo --filter "FullyQualifiedName~ConnectionGateTests" --logger "trx;LogFileName=remote-agent.trx" --results-directory TestResults
+          dotnet test tests/PcMaintenance.Remote.Agent.Tests -c Release --no-build --nologo --filter "FullyQualifiedName~ConnectionGateTests|FullyQualifiedName~LocalAddressesTests" --logger "trx;LogFileName=remote-agent.trx" --results-directory TestResults
 
       - name: 上傳測試結果
         if: always()
