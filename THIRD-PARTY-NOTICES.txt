@@ -1,9 +1,10 @@
 電腦維護工具 第三方元件授權聲明
 Third-party notices for PC Maintenance Tool
 
-電腦維護工具本身以 MIT 授權釋出（見 LICENSE）。安裝檔另外包含下列第三方元件，各依其授權條款使用。
-The program itself is released under the MIT License (see LICENSE). Its installers include the
-following third-party components, each used under its own license.
+電腦維護工具本身以 MIT 授權釋出（見 LICENSE）。安裝檔（含遠端協助被控端安裝程式）另外包含下列第三方元件，
+各依其授權條款使用。
+The program itself is released under the MIT License (see LICENSE). Its installers (including the
+Remote Assist agent installer) include the following third-party components, each used under its own license.
 
 元件 Component                                     授權 License   來源 Source
 ------------------------------------------------------------------------------------------------
@@ -21,6 +22,8 @@ Vortice.DirectX、Vortice.MediaFoundation           MIT            https://githu
 Vortice.Mathematics                                MIT            https://github.com/amerkoleci/Vortice.Mathematics
 SharpGen.Runtime、SharpGen.Runtime.COM             MIT            https://github.com/SharpGenTools/SharpGenTools
   遠端協助用來解碼遠端畫面（0.8.0 起）。Used by Remote Assist to decode the remote screen (since 0.8.0).
+Vortice.Direct3D11、Vortice.DXGI                   MIT            https://github.com/amerkoleci/Vortice.Windows
+  只在遠端協助被控端安裝程式內，用來擷取畫面。Remote Assist agent installer only, for screen capture.
 班務大屏傳屏助手（Screen Remote）網頁檔             MIT            https://github.com/huahua718-creator/screen-remote
   「傳屏大屏」內嵌的網頁（0.8.1 起，安裝在 Assets\screencast；firebase-config.js 已換成佔位，其餘未修改）。
   Web pages embedded for the Screen Cast page (since 0.8.1, installed under Assets\screencast;
@@ -89,7 +92,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OU
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------------------------
-Vortice.DirectX, Vortice.MediaFoundation, Vortice.Mathematics
+Vortice.DirectX, Vortice.MediaFoundation, Vortice.Mathematics, Vortice.Direct3D11, Vortice.DXGI
 
 MIT License
 
