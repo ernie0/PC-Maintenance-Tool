@@ -25,9 +25,11 @@ SharpGen.Runtime、SharpGen.Runtime.COM             MIT            https://githu
 Vortice.Direct3D11、Vortice.DXGI                   MIT            https://github.com/amerkoleci/Vortice.Windows
   只在遠端協助被控端安裝程式內，用來擷取畫面。Remote Assist agent installer only, for screen capture.
 班務大屏傳屏助手（Screen Remote）網頁檔             MIT            https://github.com/huahua718-creator/screen-remote
-  「傳屏大屏」內嵌的網頁（0.8.1 起，安裝在 Assets\screencast；firebase-config.js 已換成佔位，其餘未修改）。
+  「傳屏大屏」內嵌的網頁（0.8.1 起，安裝在 Assets\screencast；firebase-config.js 已換成佔位，
+  並拿掉頁面頁尾的作者署名連結，其餘未修改）。
   Web pages embedded for the Screen Cast page (since 0.8.1, installed under Assets\screencast;
-  firebase-config.js replaced with placeholders, other files unmodified).
+  firebase-config.js replaced with placeholders and the page-footer author credit link removed,
+  otherwise unmodified).
 
 .NET 執行環境與 WPF 本身也包含其他第三方元件，其授權聲明見：
 The .NET runtime and WPF contain further third-party components; see their notices:
