@@ -2,7 +2,7 @@
 
 [![建置與測試](https://github.com/ernie0/PC-Maintenance-Tool/actions/workflows/build.yml/badge.svg)](https://github.com/ernie0/PC-Maintenance-Tool/actions/workflows/build.yml)
 
-Windows 10／11 的電腦維護程式，介面為繁體中文：一鍵維護、垃圾檔清理、開機與背景程式、工作管理員、軟體解除安裝、磁碟分析與磁碟工具、記憶體、系統調校與修復工具，以及遠端協助與傳屏大屏。做過的系統變更都記在「變更紀錄」，可以還原。不含廣告、不收集使用資料；程式不會自己連網，只有按下「查詢主機名稱」「開始診斷」「檢查更新」、遠端協助的「查詢線上電腦」「連線」「直連」，或從傳屏大屏開啟網頁時才會連線（見「安全設計」）。
+Windows 10／11 的電腦維護程式，介面為繁體中文：一鍵維護、垃圾檔清理、開機與背景程式、工作管理員、軟體解除安裝、磁碟分析與磁碟工具、記憶體、系統調校與修復工具，以及遠端協助與傳屏大屏。做過的系統變更都記在「變更紀錄」，可以還原。不含廣告、不收集使用資料；程式不會自己連網，只有按下「查詢主機名稱」「開始診斷」「檢查更新」、遠端協助的「連線」「搜尋區網上的電腦」「用 IP 連線」「查詢線上電腦」，或從傳屏大屏開啟網頁時才會連線（見「安全設計」）。
 
 最初是為了在公司多台電腦上取代 Glary Utilities 的常用功能而做，也整合了 Windows 工作管理員，以及 Wintoys 一類工具的系統調校與修復功能。本專案與 Glary Utilities、Wintoys、Microsoft 都沒有關聯。
 
@@ -17,7 +17,7 @@ Windows 10／11 的電腦維護程式，介面為繁體中文：一鍵維護、�
 | `PcMaintenance-Setup-<版本>.exe`（完整版） | 約 45 MB | 任何 Windows 10／11 64 位元電腦；內含 .NET 執行環境，安裝時不需要網路 |
 | `PcMaintenance-Setup-<版本>-lite.exe`（精簡版） | 約 5 MB | 已有 .NET 10 桌面執行環境的電腦；沒有時安裝前會先從 Microsoft 下載安裝（約 58 MB） |
 | `PcMaintenance-Manual-<版本>.pdf`（電腦維護工具使用說明書） | 約 2.2 MB | 圖文使用說明書；安裝後開始功能表也有 |
-| `PcMaintenance-RemoteAgent-Setup-<版本>.exe`（遠端協助被控端） | 約 27 MB | 裝在要被遠端協助的電腦；需要系統管理員，會開放 Windows 防火牆 TCP 18010，內含執行環境（見下方「遠端協助」） |
+| `PcMaintenance-RemoteAgent-Setup-<版本>.exe`（遠端協助被控端，有自己的版本號） | 約 42 MB | 裝在要被遠端協助的電腦；需要系統管理員，只為這支程式開放 Windows 防火牆 TCP 18010、UDP 18011，內含執行環境（見下方「遠端協助」） |
 
 安裝檔旁的 `.sha256` 是檢查碼（PowerShell：`Get-FileHash 安裝檔路徑`）。程式與安裝檔沒有數位簽章，第一次執行可能出現「Windows 已保護您的電腦」，確認檢查碼相符後按「其他資訊」→「仍要執行」。
 
@@ -37,7 +37,7 @@ Windows 10／11 的電腦維護程式，介面為繁體中文：一鍵維護、�
 | 系統工具 | 修復：SFC、DISM RestoreHealth、清理更新元件、重設 Windows 更新、重設 Winsock、備份驅動程式（在系統管理員命令視窗執行）；擷取網路封包（Windows 內建封包監視器，最多 5 分鐘，存成 Wireshark 可開啟的 .pcapng）；快速處理：清除 DNS 快取、重建圖示快取、重新啟動檔案總管、重新啟動顯示卡驅動程式、重設 Microsoft Store、清除卡住的列印工作、校正電腦時間、電池使用報告（筆電）、電腦不睡眠或自己醒來；還原點；Windows 內建管理工具捷徑（含上帝模式） |
 | 電腦資訊 | Windows 版本、功能更新與組建、安裝日期；電腦製造商、型號、序號、主機板、BIOS、安全開機；處理器、記憶體模組、顯示卡、磁碟、網路卡；上次安裝 Windows 更新的日期與失敗的更新、裝置管理員中有問題的裝置、筆電電池健康度（目前充飽容量對原始容量）、印表機；安全性設定（防火牆、BitLocker、遠端桌面、SMBv1、使用者帳戶控制、自動登入、Guest 與系統管理員帳號）；最近 30 天的穩定度（藍色畫面、不正常關機、磁碟與硬體錯誤、常當機的程式）；Windows 10 電腦能不能升級到 Windows 11（TPM 2.0、UEFI、安全開機、處理器、記憶體、磁碟）；檔案備份（OneDrive 資料夾備份、檔案歷程記錄、備份軟體）。可複製全部、「複製求助資訊」（電腦名稱、使用者、IP、型號序號、Windows 版本、已開機多久、剩餘空間），或匯出 CSV（一台一列，含各磁碟的剩餘空間，可在「多台電腦」頁彙整），或匯出一頁可列印的「電腦健檢報告」（需要注意的事項排在最前面） |
 | 多台電腦 | 讀取一個資料夾（通常是共用資料夾）裡各台電腦匯出的電腦配備、軟體清單與瀏覽器擴充功能（安裝時勾「定期匯出」就會每天自動存過去），一台電腦一列：Windows 版本、上次 Windows 更新、最少的剩餘空間，以及需要注意的事項（Windows 10 與能否升級、太久沒更新、更新安裝失敗、磁碟快滿或健康警告、照目前速度多久會滿、有問題的裝置、電池老化、安全性設定、沒有備份、太久沒重新開機、最近 30 天的藍色畫面與不正常關機、資料太久沒更新），需要注意的電腦排在前面並標色；同一台電腦有多份檔案時只看最新的一份。「軟體與擴充功能」分頁列出每個軟體裝在哪幾台、哪幾台還是舊版。可匯出彙整表 CSV。只讀取選定資料夾裡的檔案，不會連到其他電腦 |
-| 遠端協助 | 從這台電腦看到另一台電腦的畫面並用滑鼠鍵盤操作。在區域網路直接連線（目前的被控端只支援這種）；控制端另外支援經公司轉送伺服器連線（伺服器要另外架設）。連上時兩邊顯示同一組六位數驗證碼供核對；可以切換螢幕、把檔案傳到被控電腦（傳完核對 SHA-256）、同步剪貼簿文字，意外斷線每 2 秒自動重連。被控電腦要安裝另外下載的被控端安裝程式 |
+| 遠端協助 | 從這台電腦看到另一台電腦的畫面並用滑鼠鍵盤操作，用法和一般遠端軟體一樣：對方開啟被控端，把畫面上的 9 碼代碼和 6 碼密碼告訴你，輸入後程式在區網找到那台並連線，對方按「允許」才開始；也能一鍵列出區網上開著被控端的電腦。密碼每次連線後自動換新，連上時兩邊顯示同一組驗證碼供核對；可以切換螢幕、把檔案傳到被控電腦（傳完核對 SHA-256）、同步剪貼簿文字，意外斷線會自動接回，不用對方再按一次。不同網段可改填 IP；控制端另外支援經公司轉送伺服器連線（伺服器要另外架設）。被控電腦要安裝另外下載的被控端安裝程式 |
 | 傳屏大屏 | 會議室、教室的大螢幕電腦開啟接收畫面，手機掃 QR Code（或輸入 6 位數配對碼）就能投影照片、PDF 簡報、檔案、網址或手機鏡頭，並在畫面上手寫標註；手機與大螢幕不必在同一個 Wi-Fi。內嵌開源專案「班務大屏傳屏助手」（MIT），以瀏覽器開啟。正式使用前要把網頁部署成 https 網站並設定公司自己的 Firebase |
 | 變更紀錄 | 上面做過的系統變更都會記錄，選取後可以還原 |
 
@@ -50,6 +50,8 @@ Windows 10／11 的電腦維護程式，介面為繁體中文：一鍵維護、�
 | ![多台電腦](docs/manual/images/21-多台電腦.png) | ![軟體更新](docs/manual/images/22-軟體更新.png) |
 | **遠端協助** | **傳屏大屏** |
 | ![遠端協助](docs/manual/images/27-遠端協助.png) | ![傳屏大屏](docs/manual/images/28-傳屏大屏.png) |
+| **遠端協助：被控端** | **遠端協助：對方按允許** |
+| ![遠端協助被控端](docs/manual/images/30-遠端協助-被控端.png) | ![允許或拒絕](docs/manual/images/31-遠端協助-允許.png) |
 
 ## 安全設計
 
@@ -77,7 +79,7 @@ Windows 10／11 的電腦維護程式，介面為繁體中文：一鍵維護、�
 - Windows 更新狀態、有問題的裝置、電池與印表機都只讀取，不會開始下載更新或變更裝置。
 - 安全性設定只讀取並說明在哪裡調整，不會自動修改；檢查自動登入時只看有沒有存密碼，不讀取密碼內容。
 - 電腦健檢報告含電腦名稱、序號與網路位址，報告裡也會提醒只交給負責維護的人員；程式不會自動把報告傳到任何地方。
-- 遠端協助的畫面與操作都端對端加密（ECDH P-256 交換金鑰、AES-256-GCM），每次連線換新金鑰；兩邊顯示同一組六位數驗證碼，一致就代表中間沒有人換掉金鑰，不一致請立即中斷。經伺服器連線時，伺服器只轉送加密後的資料並記錄誰、何時連哪台，看不到畫面內容。區網直連沒有帳號密碼：被控端開著時，同一個網路上知道位址的人都可能連入，所以被控端只在需要協助時開啟、用完關閉。傳到被控電腦的檔案會去掉路徑、只存進收檔資料夾，同名時自動加序號，不會覆蓋既有檔案。
+- 遠端協助的畫面與操作都端對端加密（ECDH P-256 交換金鑰、AES-256-GCM），每次連線換新金鑰；兩邊顯示同一組六位數驗證碼，一致就代表中間沒有人換掉金鑰，不一致請立即中斷。經伺服器連線時，伺服器只轉送加密後的資料並記錄誰、何時連哪台，看不到畫面內容。區網連線要輸入被控端視窗上的一次性密碼（只在加密通道內傳送），密碼正確後還要被控端的使用者按「允許」，提示上會顯示是誰要連線與驗證碼，一分鐘沒回應就當作拒絕；連續輸錯 5 次會自動換密碼並暫停一分鐘。連線後密碼立刻換新；被控端使用者可以隨時按「中斷連線」，之後對方要重新索取密碼。代碼不是祕密，只用來在區網找到那台電腦。傳到被控電腦的檔案存在被控端使用者的「下載\遠端協助收到的檔案」，會去掉路徑、同名時自動加序號，不會覆蓋既有檔案。
 - 傳屏大屏只在按下按鈕時開啟瀏覽器。內建網頁不附任何金鑰（原作者的示範 Firebase 金鑰已移除），公司要用自己的 Firebase 專案；Firebase 只交換配對訊息，照片、檔案與鏡頭畫面在手機與大螢幕之間以 WebRTC 點對點傳送，收到的檔案只留在瀏覽器記憶體。本機預覽只綁 127.0.0.1，只提供內建網頁資料夾裡的檔案；「設定 Firebase」「部署說明」一律用記事本開啟，不會執行檔案。
 - 平常以一般權限執行；需要系統管理員權限的項目會標示，按上方按鈕才重新以系統管理員啟動。
 
@@ -104,7 +106,7 @@ Windows 10／11 64 位元。完整版安裝檔已內含 .NET 執行環境，不�
 靜默安裝（例如用派送工具或登入指令碼）：
 
 ```bat
-PcMaintenance-Setup-0.8.1.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SETTINGS="\\伺服器\共用\settings.json" /TASKS="autoclean"
+PcMaintenance-Setup-0.8.2.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SETTINGS="\\伺服器\共用\settings.json" /TASKS="autoclean"
 ```
 
 | 參數 | 用途 |
@@ -149,9 +151,11 @@ PcMaintenance-Setup-0.8.1.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SETTINGS
 
 ## 遠端協助
 
-- **被控電腦**：從 Releases 下載 `PcMaintenance-RemoteAgent-Setup-<版本>.exe`，以系統管理員安裝；安裝時會開放 Windows 防火牆 TCP 18010，解除安裝時移除這條規則。需要協助時從開始功能表開「啟動遠端協助被控端」，視窗會列出這台的 IP，關閉視窗就停止。
-- **控制端**：電腦維護工具的「遠端協助」頁，在「區網直連」填被控電腦的 IP（port 18010），按「直連」，核對兩邊的驗證碼後就能操作；按「傳檔」把檔案送到被控端程式旁的「收到的檔案」資料夾。
-- **經伺服器連線**：轉送伺服器在 `src/PcMaintenance.Remote.Server`（只用 .NET，可在 NAS 的 Linux 執行），還沒有隨 Releases 提供；目前的被控端也還不會向伺服器登記，所以請先用區網直連。
+- **被控電腦**：從 Releases 下載 `PcMaintenance-RemoteAgent-Setup-<版本>.exe`，以系統管理員安裝（已裝 0.1.0 的會直接升級）；安裝時只為被控端程式開放 Windows 防火牆 TCP 18010（連線）與 UDP 18011（區網搜尋），解除安裝時移除。需要協助時從開始功能表或桌面開「遠端協助（被控端）」，視窗顯示這台的代碼與密碼；關閉視窗就停止。
+- **控制端**：電腦維護工具的「遠端協助」頁，輸入對方告訴你的代碼與密碼，按「連線」；對方按「允許」後核對兩邊的驗證碼就能操作。不知道代碼時按「搜尋區網上的電腦」從清單挑。按「傳檔」把檔案送到被控端使用者的「下載\遠端協助收到的檔案」。
+- **不同網段**：代碼搜尋靠廣播，只找得到同一個網段的電腦；搜尋不到時勾「進階」，直接填被控電腦的 IP（port 18010），密碼一樣要輸入。
+- **版本搭配**：被控端 0.2.0 起要密碼與對方同意，控制端要電腦維護工具 0.8.2 以上；0.8.2 的控制端也能連舊的 0.1.0 被控端（舊版不驗證密碼）。
+- **經伺服器連線**：轉送伺服器在 `src/PcMaintenance.Remote.Server`（只用 .NET，可在 NAS 的 Linux 執行），還沒有隨 Releases 提供；目前的被控端也還不會向伺服器登記，所以請先用區網連線。
 - 操作步驟見使用說明書 4.13。
 
 ## 傳屏大屏
@@ -228,9 +232,9 @@ PcMaintenance-Setup-0.8.1.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SETTINGS
 ## 開發與打包
 
 - 需要 .NET 10 SDK；打包另需 Inno Setup 6 或 7。
-- 結構：`src/PcMaintenance.Core`（功能邏輯）、`src/PcMaintenance.App`（WPF 介面；傳屏大屏的內嵌網頁在 `Assets/screencast`）、`tests/PcMaintenance.Core.Tests`（xUnit）。遠端協助：`src/PcMaintenance.Remote.Core`（加密通道與協定，`net10.0` 跨平台）、`src/PcMaintenance.Remote.Agent`（被控端的畫面擷取、編碼與輸入）、`src/PcMaintenance.Remote.Viewer`（控制端解碼）、`src/PcMaintenance.Remote.Server`（轉送伺服器，`net10.0`）、`tools/remote-agent`（被控端主控台程式），測試在 `tests/PcMaintenance.Remote.Core.Tests`、`tests/PcMaintenance.Remote.Agent.Tests`。
+- 結構：`src/PcMaintenance.Core`（功能邏輯）、`src/PcMaintenance.App`（WPF 介面；傳屏大屏的內嵌網頁在 `Assets/screencast`）、`tests/PcMaintenance.Core.Tests`（xUnit）。遠端協助：`src/PcMaintenance.Remote.Core`（加密通道與協定，`net10.0` 跨平台）、`src/PcMaintenance.Remote.Agent`（被控端的畫面擷取、編碼與輸入）、`src/PcMaintenance.Remote.Viewer`（控制端解碼）、`src/PcMaintenance.Remote.AgentApp`（被控端視窗程式，顯示代碼與密碼、請使用者允許）、`src/PcMaintenance.Remote.Server`（轉送伺服器，`net10.0`）、`tools/remote-agent`（不驗證密碼的主控台被控端，只供測試），測試在 `tests/PcMaintenance.Remote.Core.Tests`、`tests/PcMaintenance.Remote.Agent.Tests`。
 - 建置、測試與直接執行：`dotnet build PcMaintenance.slnx`、`dotnet test tests\PcMaintenance.Core.Tests`（遠端協助另跑 `tests\PcMaintenance.Remote.Core.Tests`、`tests\PcMaintenance.Remote.Agent.Tests`）、`dotnet run --project src\PcMaintenance.App`。
-- 主安裝檔只含控制端；遠端協助的被控端安裝程式另外打包，不在 `installer\build-installer.ps1` 裡。
+- 主安裝檔只含控制端；遠端協助的被控端安裝程式用 `pwsh -File installer\build-remote-agent.ps1` 另外打包（跑遠端協助的測試、發佈被控端、編譯 `installer\remote-agent.iss` 並產生 SHA-256），版本號在 `src\PcMaintenance.Remote.AgentApp` 的 csproj。
 - 新增或修改 XAML 後，App 的增量建置偶爾出現 `BG1002 找不到 …\*.baml`：刪掉 `src\PcMaintenance.App\obj\Release` 與 `bin\Release` 再建置即可，乾淨建置與 GitHub Actions 不受影響。
 - 打包：`pwsh -File installer\build-installer.ps1`，會依序跑測試、發佈 win-x64 單一 exe 兩種（完整版自帶執行環境、精簡版使用電腦上的執行環境）、編譯兩個安裝檔並各產生 SHA-256。版本號在 `Directory.Build.props`；精簡版要下載的執行環境版本與 SHA-256 在 `installer\PcMaintenance.iss` 開頭（`RuntimeVersion`、`RuntimeSha256`），換版本的方法寫在旁邊的註解。
 - 每次推送到 GitHub 會自動建置並跑單元測試（[.github/workflows/build.yml](.github/workflows/build.yml)）；安裝檔仍在本機打包。
@@ -239,7 +243,7 @@ PcMaintenance-Setup-0.8.1.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SETTINGS
 
 ## 已知限制
 
-- 遠端協助：目前的被控端只支援區網直連，啟動後會顯示一個視窗；不同網段被隔離、或被控電腦的防火牆擋住 TCP 18010 時連不上。被控端以一般權限執行，被控電腦出現 UAC 權限視窗、鎖定畫面或登入畫面時看不到也無法操作，以系統管理員身分執行的視窗看得到但無法操作。沒有聲音，剪貼簿只同步文字。轉送伺服器與經伺服器連線的被控端還沒有提供。
+- 遠端協助：目前的被控端只支援區網連線，要開著視窗才能被連；用代碼搜尋只找得到同一個網段的電腦（不同網段改填 IP），公司網路把網段隔離、或被控電腦的防火牆擋住 TCP 18010 時連不上。被控端以一般權限執行，被控電腦出現 UAC 權限視窗、鎖定畫面或登入畫面時看不到也無法操作，以系統管理員身分執行的視窗看得到但無法操作。沒有聲音，剪貼簿只同步文字。轉送伺服器與經伺服器連線的被控端還沒有提供。
 - 傳屏大屏：要把網頁部署成 https 網站並設定 Firebase，手機才連得上；網頁會從 www.gstatic.com 載入 Firebase 程式庫，公司網路擋住時無法配對。「設定 Firebase」改的是安裝資料夾裡的那份，只影響本機預覽、需要系統管理員、升級時會被新版覆蓋，「設定與部署」區塊的提示也只檢查這一份。網頁的介面與功能照上游原樣，不在本工具控制內。
 - 軟體更新要靠 Windows 的套件管理員 winget（Windows 10 1809 以後、Windows 11 從 Microsoft Store 的「應用程式安裝程式」取得；LTSC 版與 Windows Server 沒有），而且只找得到 winget 軟體來源裡有的軟體。
 - 「多台電腦」只看得到各台電腦匯出檔裡有的欄位：0.5.0 以前匯出的檔案沒有「磁碟空間」，0.4.0 以前的也沒有更新、裝置與安全性欄位，這些欄位會顯示「—」，各台電腦換成新版再匯出一次即可。資料多新，取決於各台電腦多久匯出一次；超過 14 天沒有新檔案的電腦會標示「資料已經 N 天沒有更新」。
