@@ -16,7 +16,7 @@ from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import nsdecls, qn
 from docx.shared import Cm, Pt, RGBColor
 
-VERSION = "0.8.3"
+VERSION = "0.8.4"
 RELEASE_MONTH = "2026 年 12 月"
 IMAGES = Path(__file__).resolve().parent / "images"
 CJK_FONT = "Microsoft JhengHei"
@@ -324,6 +324,8 @@ def installation(doc):
     ], [3, 13.5])
     heading(doc, "2.5　版本更新內容", 2)
     bullets(doc, [
+        "0.8.4：修正遠端協助連線後十幾秒到一分鐘就閃退（控制端與被控端都會）。原因是畫面解碼與編碼時記憶體管理有誤，"
+        "連久了會吃光記憶體或讓程式直接結束。被控端同時升到 0.2.2，兩邊都要更新。",
         "0.8.3：遠端協助被控端升級到 0.2.1，視窗直接列出這台的 IP（含 Tailscale、WireGuard 等 VPN 位址），"
         "代碼搜尋不到（不同網段或經 VPN）時，對方念出 IP 就能用「進階」直接連，不必再查 ipconfig；「複製」也會一起帶上 IP。說明書補上經 VPN 連線的方法。",
         "0.8.2：遠端協助改成和一般遠端軟體一樣的連法：被控端是一個小視窗，顯示這台電腦的 9 碼代碼與 6 碼一次性密碼；"

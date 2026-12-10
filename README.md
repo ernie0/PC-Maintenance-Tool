@@ -106,7 +106,7 @@ Windows 10／11 64 位元。完整版安裝檔已內含 .NET 執行環境，不�
 靜默安裝（例如用派送工具或登入指令碼）：
 
 ```bat
-PcMaintenance-Setup-0.8.3.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SETTINGS="\\伺服器\共用\settings.json" /TASKS="autoclean"
+PcMaintenance-Setup-0.8.4.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SETTINGS="\\伺服器\共用\settings.json" /TASKS="autoclean"
 ```
 
 | 參數 | 用途 |
@@ -155,7 +155,7 @@ PcMaintenance-Setup-0.8.3.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SETTINGS
 - **控制端**：電腦維護工具的「遠端協助」頁，輸入對方告訴你的代碼與密碼，按「連線」；對方按「允許」後核對兩邊的驗證碼就能操作。不知道代碼時按「搜尋區網上的電腦」從清單挑。按「傳檔」把檔案送到被控端使用者的「下載\遠端協助收到的檔案」。
 - **不同網段**：代碼搜尋靠廣播，只找得到同一個網段的電腦；搜尋不到時勾「進階」，直接填被控端視窗上列出的 IP（port 18010），密碼一樣要輸入。
 - **經 VPN**：Tailscale、WireGuard、公司 VPN 等不轉送廣播，代碼搜尋不到；用「進階」填被控端視窗上的 VPN 位址（Tailscale 也可以填它裡面的電腦名稱）。連線前可在控制端用 `Test-NetConnection <位址> -Port 18010` 確認網路與防火牆都通；公司 VPN 若不允許使用者之間互連，要請管理者放行 TCP 18010。
-- **版本搭配**：被控端 0.2.0 起要密碼與對方同意，控制端要電腦維護工具 0.8.2 以上；0.8.2 的控制端也能連舊的 0.1.0 被控端（舊版不驗證密碼）。
+- **版本搭配**：被控端 0.2.0 起要密碼與對方同意，控制端要電腦維護工具 0.8.2 以上；0.8.2 的控制端也能連舊的 0.1.0 被控端（舊版不驗證密碼）。電腦維護工具 0.8.3 以前的控制端，以及被控端 0.2.1 以前（沒有可用的硬體編碼、改用軟體編碼時），連線後會漏記憶體、十幾秒到一分鐘就閃退；請兩邊都換成 0.8.4／0.2.2 以上。
 - **經伺服器連線**：轉送伺服器在 `src/PcMaintenance.Remote.Server`（只用 .NET，可在 NAS 的 Linux 執行），還沒有隨 Releases 提供；目前的被控端也還不會向伺服器登記，所以請先用區網連線。
 - 操作步驟見使用說明書 4.13。
 
