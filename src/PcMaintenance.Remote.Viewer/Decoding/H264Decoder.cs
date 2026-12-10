@@ -53,22 +53,23 @@ public sealed unsafe class H264Decoder : IDisposable
             if (!provides)
             {
                 alloc = MediaFactory.MFCreateSample();
-                alloc.AddBuffer(MediaFactory.MFCreateMemoryBuffer(Math.Max(info.Size, 1)));
+                // 樣本會自己持有緩衝區；這裡的參考要放掉，否則每次呼叫都漏一整張畫面大小的原生記憶體
+                using (var outBuffer = MediaFactory.MFCreateMemoryBuffer(Math.Max(info.Size, 1)))
+                    alloc.AddBuffer(outBuffer);
                 buf.Sample = alloc;
             }
 
             var r = _mft.ProcessOutput(ProcessOutputFlags.None, 1, ref buf, out _);
             buf.Events?.Dispose();
 
-            if (r.Code == Mf.NeedMoreInput) { alloc?.Dispose(); return; }
+            if (r.Code == Mf.NeedMoreInput) { ReleaseOutput(buf.Sample, alloc); return; }
             if (r.Code == Mf.StreamChange)
             {
-                alloc?.Dispose();
-                if (buf.Sample is not null && !ReferenceEquals(buf.Sample, alloc)) buf.Sample.Dispose();
+                ReleaseOutput(buf.Sample, alloc);
                 ConfigureOutput();
                 continue;
             }
-            if (r.Failure) { alloc?.Dispose(); return; }
+            if (r.Failure) { ReleaseOutput(buf.Sample, alloc); return; }
 
             var outSample = buf.Sample!;
             try
@@ -81,12 +82,19 @@ public sealed unsafe class H264Decoder : IDisposable
                 contiguous.Unlock();
                 onFrame(new DecodedNv12(nv12, _codedW, _codedH, _strideY, ts));
             }
-            finally
-            {
-                if (!ReferenceEquals(outSample, alloc)) outSample.Dispose();
-                alloc?.Dispose();
-            }
+            finally { ReleaseOutput(outSample, alloc); }
         }
+    }
+
+    /// <summary>
+    /// 放掉一次 ProcessOutput 用到的樣本。Vortice 會把回傳的樣本包成新物件，即使它就是我們配的 alloc
+    /// （同一個原生樣本、沒有多加參考）；兩個都 Dispose 會多 Release 一次、提早釋放原生樣本。
+    /// 所以依原生指標判斷，同一個樣本只放一次。
+    /// </summary>
+    private static void ReleaseOutput(IMFSample? returned, IMFSample? alloc)
+    {
+        if (returned is not null && returned.NativePointer != (alloc?.NativePointer ?? IntPtr.Zero)) returned.Dispose();
+        alloc?.Dispose();
     }
 
     private static IMFTransform CreateDecoder()

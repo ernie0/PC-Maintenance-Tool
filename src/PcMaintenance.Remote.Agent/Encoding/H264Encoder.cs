@@ -325,18 +325,14 @@ public sealed unsafe class H264Encoder : IDisposable
         if (!provides)
         {
             alloc = MediaFactory.MFCreateSample();
-            alloc.AddBuffer(MediaFactory.MFCreateMemoryBuffer(Math.Max(info.Size, 1)));
+            // 樣本會自己持有緩衝區；這裡的參考不釋放，軟體編碼器每張畫面都會漏一塊原生記憶體
+            using (var outBuffer = MediaFactory.MFCreateMemoryBuffer(Math.Max(info.Size, 1)))
+                alloc.AddBuffer(outBuffer);
             buf.Sample = alloc;
         }
         var r = mft.ProcessOutput(ProcessOutputFlags.None, 1, ref buf, out _);
         buf.Events?.Dispose();
-        if (r.Code == Mf.NeedMoreInput) { alloc?.Dispose(); return null; }
-        if (r.Failure)
-        {
-            alloc?.Dispose();
-            if (buf.Sample is not null && !ReferenceEquals(buf.Sample, alloc)) buf.Sample.Dispose();
-            return null;
-        }
+        if (r.Code == Mf.NeedMoreInput || r.Failure) { ReleaseOutput(buf.Sample, alloc); return null; }
 
         var outSample = buf.Sample!;
         try
@@ -351,11 +347,18 @@ public sealed unsafe class H264Encoder : IDisposable
             contiguous.Unlock();
             return new EncodedFrame { Data = data, TimestampTicks = ts, IsKeyframe = keyframe };
         }
-        finally
-        {
-            if (!ReferenceEquals(outSample, alloc)) outSample.Dispose();
-            alloc?.Dispose();
-        }
+        finally { ReleaseOutput(outSample, alloc); }
+    }
+
+    /// <summary>
+    /// 放掉一次 ProcessOutput 用到的樣本。Vortice 會把回傳的樣本包成新物件，即使它就是我們配的 alloc
+    /// （同一個原生樣本、沒有多加參考）；兩個都 Dispose 會多 Release 一次、提早釋放原生樣本。
+    /// 所以依原生指標判斷，同一個樣本只放一次。
+    /// </summary>
+    private static void ReleaseOutput(IMFSample? returned, IMFSample? alloc)
+    {
+        if (returned is not null && returned.NativePointer != (alloc?.NativePointer ?? IntPtr.Zero)) returned.Dispose();
+        alloc?.Dispose();
     }
 
     public void Dispose()

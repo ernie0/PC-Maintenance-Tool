@@ -120,11 +120,17 @@ public partial class RemoteAssistView : UserControl
         try { Clipboard.SetText(text); } catch { }
     }
 
-    private void OnFrame(RenderedFrame f)
+    // 等著畫的最新一張。UI 忙不過來時只換成新畫面、不再多排一次，避免每張數 MB 的畫面在佇列裡越積越多。
+    private RenderedFrame? _pendingFrame;
+
+    private void OnFrame(RenderedFrame frame)
     {
-        if (_dbgFrames++ == 0) Dbg($"first frame {f.Width}x{f.Height}");
+        if (_dbgFrames++ == 0) Dbg($"first frame {frame.Width}x{frame.Height}");
+        if (Interlocked.Exchange(ref _pendingFrame, frame) is not null) return;
         Dispatcher.BeginInvoke(() =>
         {
+            var f = Interlocked.Exchange(ref _pendingFrame, null);
+            if (f is null || _client is null) return;
             if (_bitmap is null || _bitmap.PixelWidth != f.Width || _bitmap.PixelHeight != f.Height)
             {
                 _bitmap = new WriteableBitmap(f.Width, f.Height, 96, 96, PixelFormats.Bgra32, null);
