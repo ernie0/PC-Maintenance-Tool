@@ -9,7 +9,18 @@ using PcMaintenance.Remote.Viewer.Decoding;
 namespace PcMaintenance.Remote.Viewer.Net;
 
 /// <summary>一張已轉成 BGRA、可直接畫的畫面。</summary>
-public sealed record RenderedFrame(byte[] Bgra, int Width, int Height);
+public sealed record RenderedFrame(byte[] Bgra, int Width, int Height)
+{
+    private Action<byte[]>? _recycle;
+
+    internal Action<byte[]>? RecycleTo { init => _recycle = value; }
+
+    /// <summary>
+    /// 畫完（或決定不畫）後呼叫，把緩衝區交還給下一張畫面用，省掉每張數 MB 的配置。
+    /// 呼叫後不能再讀 <see cref="Bgra"/>；不呼叫也沒關係，只是下一張會重新配置。
+    /// </summary>
+    public void Recycle() => Interlocked.Exchange(ref _recycle, null)?.Invoke(Bgra);
+}
 
 /// <summary>
 /// 控制端的連線邏輯（不含 UI）：連到被控端、交握（發起端）、收影像解碼轉成 BGRA、
@@ -219,12 +230,26 @@ public sealed class ViewerClient : IDisposable
 
     private void OnNv12(DecodedNv12 f)
     {
-        int w = _displayW > 0 ? _displayW : f.CodedWidth;
-        int h = _displayH > 0 ? _displayH : f.CodedHeight;
-        byte[] bgra = Nv12ToBgra.Convert(f.Nv12, f.CodedWidth, f.CodedHeight, f.StrideY, w, h);
-        int outW = Math.Min(w, f.CodedWidth);
-        int outH = Math.Min(h, f.CodedHeight);
-        FrameRendered?.Invoke(new RenderedFrame(bgra, outW, outH));
+        int outW = Math.Min(_displayW > 0 ? _displayW : f.CodedWidth, f.CodedWidth);
+        int outH = Math.Min(_displayH > 0 ? _displayH : f.CodedHeight, f.CodedHeight);
+        byte[] bgra = RentBgra(outW * outH * 4);
+        Nv12ToBgra.ConvertInto(f.Nv12, f.CodedHeight, f.StrideY, outW, outH, bgra);
+        FrameRendered?.Invoke(new RenderedFrame(bgra, outW, outH) { RecycleTo = ReturnBgra });
+    }
+
+    // 畫面緩衝區輪流使用：解碼這邊寫一張、UI 那邊畫一張，留幾張備用就夠。切換螢幕改了尺寸的舊緩衝直接丟掉。
+    private readonly System.Collections.Concurrent.ConcurrentBag<byte[]> _bgraPool = [];
+
+    private byte[] RentBgra(int size)
+    {
+        while (_bgraPool.TryTake(out var buffer))
+            if (buffer.Length == size) return buffer;
+        return new byte[size];
+    }
+
+    private void ReturnBgra(byte[] buffer)
+    {
+        if (_bgraPool.Count < 3) _bgraPool.Add(buffer);
     }
 
     private void ApplyDisplaySize()

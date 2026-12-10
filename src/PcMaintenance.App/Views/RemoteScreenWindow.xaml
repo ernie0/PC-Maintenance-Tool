@@ -13,7 +13,8 @@
         </Grid.RowDefinitions>
 
         <!-- 遠端畫面；全螢幕時佔滿兩列、工具列疊在上方 -->
-        <Grid x:Name="ScreenArea" Grid.Row="1" Background="Black">
+        <Grid x:Name="ScreenArea" Grid.Row="1" Background="Black"
+              AllowDrop="True" DragOver="OnScreenDragOver" Drop="OnScreenDrop">
             <Image x:Name="Screen" Stretch="Uniform" SnapsToDevicePixels="True" Focusable="True"
                    FocusVisualStyle="{x:Null}" AutomationProperties.Name="遠端畫面" />
 
@@ -29,6 +30,13 @@
                     Background="#E61E1E1E" CornerRadius="8" Padding="18,10" Visibility="Collapsed" IsHitTestVisible="False">
                 <TextBlock x:Name="HintText" Foreground="White" />
             </Border>
+
+            <!-- 傳檔進度與結果 -->
+            <Border x:Name="Toast" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,32"
+                    Background="#E61E1E1E" CornerRadius="8" Padding="18,10" Visibility="Collapsed" IsHitTestVisible="False">
+                <TextBlock x:Name="ToastText" Foreground="White" TextWrapping="Wrap" MaxWidth="720"
+                           AutomationProperties.AutomationId="TransferStatus" />
+            </Border>
         </Grid>
 
         <!-- 工具列 -->
@@ -40,7 +48,7 @@
                               DisplayMemberPath="Name" MinWidth="160" VerticalContentAlignment="Center"
                               AutomationProperties.Name="要看的螢幕" ToolTip="被控電腦有多個螢幕時，切換要看的螢幕" />
                     <Button Content="傳檔" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Click="OnSendFileClick"
-                            ToolTip="把檔案傳到對方的「下載\遠端協助收到的檔案」" />
+                            ToolTip="把檔案傳到對方的「下載\遠端協助收到的檔案」；也可以直接把檔案拖到遠端畫面上" />
                     <Button x:Name="FullScreenButton" Content="全螢幕" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0"
                             Click="OnFullScreenClick" ToolTip="也可以按 Ctrl+Alt+Break 切換" />
                     <Button Content="中斷" Style="{StaticResource DangerButton}" Margin="8,0,0,0"

@@ -10,11 +10,13 @@ public sealed record DecodedNv12(byte[] Nv12, int CodedWidth, int CodedHeight, i
 /// 用 Media Foundation 同步解碼器把 H.264（Annex B）解回 NV12。選同步（軟體）解碼器，
 /// 1080p30 在現代 CPU 綽綽有餘又最不容易出狀況；之後要再換硬體解碼可比照編碼器加自我測試。
 /// 由單一執行緒呼叫 <see cref="Decode"/>；每餵一段資料就把目前能吐的畫面全部交給 onFrame。
+/// onFrame 拿到的 NV12 陣列只在回呼期間有效（下一張會重用同一塊），要留著請自己複製。
 /// </summary>
 public sealed unsafe class H264Decoder : IDisposable
 {
     private readonly IMFTransform _mft;
     private int _codedW, _codedH, _strideY;
+    private byte[]? _nv12; // 每張畫面共用；onFrame 回傳後內容就會被下一張覆蓋
 
     public H264Decoder()
     {
@@ -77,10 +79,10 @@ public sealed unsafe class H264Decoder : IDisposable
                 long ts = outSample.SampleTime;
                 using var contiguous = outSample.ConvertToContiguousBuffer();
                 contiguous.Lock(out var p, out _, out var len);
-                byte[] nv12 = new byte[len];
-                new Span<byte>((void*)p, len).CopyTo(nv12);
+                if (_nv12 is null || _nv12.Length != len) _nv12 = new byte[len];
+                new Span<byte>((void*)p, len).CopyTo(_nv12);
                 contiguous.Unlock();
-                onFrame(new DecodedNv12(nv12, _codedW, _codedH, _strideY, ts));
+                onFrame(new DecodedNv12(_nv12, _codedW, _codedH, _strideY, ts));
             }
             finally { ReleaseOutput(outSample, alloc); }
         }

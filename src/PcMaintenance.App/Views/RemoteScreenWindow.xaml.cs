@@ -1,11 +1,15 @@
 using System.ComponentModel;
+using System.Globalization;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using PcMaintenance.App.Services;
 using PcMaintenance.App.ViewModels;
 using PcMaintenance.Remote.Core.Protocol;
 using PcMaintenance.Remote.Viewer.Net;
@@ -22,15 +26,21 @@ public partial class RemoteScreenWindow : Window
     private readonly RemoteAssistViewModel _vm;
     private readonly DispatcherTimer _clipTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
     private readonly DispatcherTimer _hintTimer = new() { Interval = TimeSpan.FromSeconds(4) };
+    private readonly DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromSeconds(5) };
     private ViewerClient? _client;
     private WriteableBitmap? _bitmap;
+    private SystemKeyHook? _keyHook;
     private string? _clipLastSeen;
-    private bool _shown, _sessionEnded;
+    private bool _shown, _sessionEnded, _restoreFullScreen;
 
     private bool _fullScreen;
     private WindowState _savedState;
     private WindowStyle _savedStyle;
     private ResizeMode _savedResize;
+
+    // 已送「按下」、還沒送「放開」的按鍵與滑鼠鍵。切到別的視窗時本機收不到放開，要代送，否則對方的 Alt、Ctrl 會卡住。
+    private readonly HashSet<(ushort Scan, bool Extended)> _heldKeys = [];
+    private readonly HashSet<CoreMouseButton> _heldButtons = [];
 
     public RemoteScreenWindow(RemoteAssistViewModel vm)
     {
@@ -38,25 +48,30 @@ public partial class RemoteScreenWindow : Window
         DataContext = vm;
         InitializeComponent();
         WindowState = WindowState.Maximized; // 預設最大化；還原後是 1280×800，可自由拖曳大小
+        RestorePlacement();
 
         // 剪貼簿雙向同步：輪詢本機剪貼簿有變更就送到被控端
         _clipTimer.Tick += (_, _) => PollLocalClipboard();
         _clipTimer.Start();
         _hintTimer.Tick += (_, _) => { _hintTimer.Stop(); Hint.Visibility = Visibility.Collapsed; };
+        _toastTimer.Tick += (_, _) => { _toastTimer.Stop(); Toast.Visibility = Visibility.Collapsed; };
 
         Screen.MouseMove += OnMouseMove;
-        Screen.MouseLeftButtonDown += (_, e) => OnButton(e, CoreMouseButton.Left, true);
-        Screen.MouseLeftButtonUp += (_, e) => OnButton(e, CoreMouseButton.Left, false);
-        Screen.MouseRightButtonDown += (_, e) => OnButton(e, CoreMouseButton.Right, true);
-        Screen.MouseRightButtonUp += (_, e) => OnButton(e, CoreMouseButton.Right, false);
+        Screen.MouseDown += OnMouseButton;
+        Screen.MouseUp += OnMouseButton;
         Screen.MouseWheel += OnWheel;
-        Screen.MouseDown += (_, _) => Screen.Focus();
         Screen.KeyDown += (_, e) => OnKey(e, true);
         Screen.KeyUp += (_, e) => OnKey(e, false);
+        Screen.GotKeyboardFocus += (_, _) => UpdateKeyCapture();
+        Screen.LostKeyboardFocus += (_, _) => { ReleaseHeld(); UpdateKeyCapture(); };
         PreviewKeyDown += OnPreviewKeyDown;
         PreviewKeyUp += (_, e) => { if (IsFullScreenShortcut(e)) e.Handled = true; }; // 放開也不送，免得對方收到沒按下就放開的鍵
         PreviewMouseMove += OnPreviewMouseMove;
-        Activated += (_, _) => Screen.Focus();
+        Activated += (_, _) => { Screen.Focus(); UpdateKeyCapture(); };
+        Deactivated += (_, _) => { ReleaseHeld(); UpdateKeyCapture(); };
+        SourceInitialized += (_, _) =>
+            _keyHook = new SystemKeyHook(new WindowInteropHelper(this).Handle,
+                (scan, ext, down) => Dispatcher.BeginInvoke(() => SendKey(scan, ext, down)));
     }
 
     // ---- 連線（重連時換一個 ViewerClient）----
@@ -68,6 +83,7 @@ public partial class RemoteScreenWindow : Window
         _client.FrameRendered += OnFrame;
         _client.ClipboardReceived += OnClipboardReceived;
         UpdateOverlay();
+        UpdateKeyCapture();
     }
 
     public void Detach()
@@ -78,8 +94,11 @@ public partial class RemoteScreenWindow : Window
             _client.ClipboardReceived -= OnClipboardReceived;
         }
         _client = null;
-        Interlocked.Exchange(ref _pendingFrame, null);
+        _heldKeys.Clear(); // 斷線時被控端會自己把按著的鍵放開
+        _heldButtons.Clear();
+        Interlocked.Exchange(ref _pendingFrame, null)?.Recycle();
         UpdateOverlay(); // 保留最後一張畫面，上面疊「重連中…」
+        UpdateKeyCapture();
     }
 
     /// <summary>從分頁按「顯示遠端畫面」或「全螢幕」。</summary>
@@ -103,6 +122,7 @@ public partial class RemoteScreenWindow : Window
         if (_shown) return;
         _shown = true;
         Show();
+        if (_restoreFullScreen) SetFullScreen(true);
     }
 
     protected override void OnClosing(CancelEventArgs e)
@@ -115,6 +135,7 @@ public partial class RemoteScreenWindow : Window
             _sessionEnded = true;
             _vm.DisconnectCommand.Execute(null);
         }
+        if (_shown) SavePlacement();
         base.OnClosing(e);
     }
 
@@ -122,6 +143,8 @@ public partial class RemoteScreenWindow : Window
     {
         _clipTimer.Stop();
         _hintTimer.Stop();
+        _toastTimer.Stop();
+        _keyHook?.Dispose();
         Detach();
         base.OnClosed(e);
     }
@@ -133,11 +156,13 @@ public partial class RemoteScreenWindow : Window
 
     private void OnFrame(RenderedFrame frame)
     {
-        if (Interlocked.Exchange(ref _pendingFrame, frame) is not null) return;
+        var replaced = Interlocked.Exchange(ref _pendingFrame, frame);
+        if (replaced is not null) { replaced.Recycle(); return; } // 上一張還沒畫就被新的取代：已經排過繪製了
         Dispatcher.BeginInvoke(() =>
         {
             var f = Interlocked.Exchange(ref _pendingFrame, null);
-            if (f is null || _client is null) return;
+            if (f is null) return;
+            if (_client is null) { f.Recycle(); return; }
             bool first = _bitmap is null;
             if (_bitmap is null || _bitmap.PixelWidth != f.Width || _bitmap.PixelHeight != f.Height)
             {
@@ -145,6 +170,7 @@ public partial class RemoteScreenWindow : Window
                 Screen.Source = _bitmap;
             }
             _bitmap.WritePixels(new Int32Rect(0, 0, f.Width, f.Height), f.Bgra, f.Width * 4, 0);
+            f.Recycle();
             if (first) UpdateOverlay();
             if (!_shown) { ShowOnce(); Activate(); } // 對方按允許、收到第一張畫面才開視窗
         }, DispatcherPriority.Render);
@@ -230,16 +256,147 @@ public partial class RemoteScreenWindow : Window
         return key is Key.Cancel or Key.Pause && (Keyboard.Modifiers & ctrlAlt) == ctrlAlt;
     }
 
-    // ---- 傳送檔案到被控端 ----
+    // ---- 記住視窗位置、大小與全螢幕 ----
 
-    private async void OnSendFileClick(object sender, RoutedEventArgs e)
+    private static readonly string PlacementFile = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PcMaintenance", "remote-window.txt");
+
+    private void RestorePlacement()
     {
-        var client = _client;
-        if (client is null) return;
-        var dlg = new Microsoft.Win32.OpenFileDialog { Title = "選擇要傳到被控端的檔案" };
-        if (dlg.ShowDialog(this) != true) return;
-        try { await client.SendFileAsync(dlg.FileName); } catch { }
+        try
+        {
+            var p = File.ReadAllText(PlacementFile).Trim().Split(',');
+            if (p.Length < 6) return;
+            double left = Parse(p[0]), top = Parse(p[1]), width = Parse(p[2]), height = Parse(p[3]);
+            if (width < MinWidth || height < MinHeight) return;
+            // 螢幕配置變了（例如拔掉外接螢幕），標題列不在任何螢幕範圍內就不套用位置
+            var desktop = new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop,
+                SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
+            if (!desktop.Contains(new Point(left + Math.Min(width / 2, 200), top + 16))) return;
+
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            WindowState = WindowState.Normal;
+            Left = left; Top = top; Width = width; Height = height;
+            WindowState = p[4] == "1" ? WindowState.Maximized : WindowState.Normal; // 最大化會開在上次那個螢幕
+            _restoreFullScreen = p[5] == "1";
+        }
+        catch { /* 第一次使用或檔案壞掉：用預設（主螢幕最大化） */ }
+
+        static double Parse(string s) => double.Parse(s, CultureInfo.InvariantCulture);
+    }
+
+    private void SavePlacement()
+    {
+        try
+        {
+            var bounds = RestoreBounds;
+            if (bounds.IsEmpty) return;
+            var state = _fullScreen ? _savedState : WindowState;
+            string line = string.Join(",",
+                bounds.Left.ToString(CultureInfo.InvariantCulture), bounds.Top.ToString(CultureInfo.InvariantCulture),
+                bounds.Width.ToString(CultureInfo.InvariantCulture), bounds.Height.ToString(CultureInfo.InvariantCulture),
+                state == WindowState.Maximized ? "1" : "0", _fullScreen ? "1" : "0");
+            Directory.CreateDirectory(Path.GetDirectoryName(PlacementFile)!);
+            File.WriteAllText(PlacementFile, line);
+        }
+        catch { /* 記不住只影響下次開的位置 */ }
+    }
+
+    // ---- 傳送檔案到被控端：按「傳檔」或把檔案拖到遠端畫面上，依序傳送 ----
+
+    private readonly Queue<string> _sendQueue = new();
+    private bool _sending;
+
+    private void OnSendFileClick(object sender, RoutedEventArgs e)
+    {
+        if (_client is null) return;
+        var dlg = new Microsoft.Win32.OpenFileDialog { Title = "選擇要傳到對方的檔案（可以多選）", Multiselect = true };
+        if (dlg.ShowDialog(this) == true) EnqueueFiles(dlg.FileNames);
         Screen.Focus();
+    }
+
+    private void OnScreenDragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = _client is not null && e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private void OnScreenDrop(object sender, DragEventArgs e)
+    {
+        if (_client is not null && e.Data.GetData(DataFormats.FileDrop) is string[] paths) EnqueueFiles(paths);
+        e.Handled = true;
+        Activate();
+        Screen.Focus();
+    }
+
+    private void EnqueueFiles(IEnumerable<string> paths)
+    {
+        bool skippedFolder = false;
+        foreach (var path in paths)
+        {
+            if (File.Exists(path)) _sendQueue.Enqueue(path);
+            else skippedFolder |= Directory.Exists(path);
+        }
+        if (_sendQueue.Count == 0)
+        {
+            if (skippedFolder && !_sending) ShowToast("資料夾不能直接傳，請先壓縮成一個檔案，或選資料夾裡的檔案", autoHide: true);
+            return;
+        }
+        if (!_sending) _ = SendQueuedFilesAsync(skippedFolder);
+    }
+
+    private async Task SendQueuedFilesAsync(bool skippedFolder)
+    {
+        _sending = true;
+        var sent = new List<string>();
+        string? failure = null;
+        while (_sendQueue.Count > 0)
+        {
+            var client = _client;
+            if (client is null) { failure = "連線中斷，剩下的檔案沒有傳。"; break; }
+            string path = _sendQueue.Dequeue(), name = Path.GetFileName(path);
+            // 先確認讀得到再送：讀不到的檔案略過，送到一半出錯就是連線斷了
+            if (!CanRead(path)) { failure = $"「{name}」讀不到（可能正被其他程式使用或沒有權限），已略過。"; continue; }
+            string Remaining() => _sendQueue.Count > 0 ? $"　（還有 {_sendQueue.Count} 個）" : "";
+            ShowToast($"正在傳送「{name}」{Remaining()}", autoHide: false);
+            var progress = new Progress<double>(v => ShowToast($"正在傳送「{name}」　{v:P0}{Remaining()}", autoHide: false));
+            try
+            {
+                await client.SendFileAsync(path, progress);
+                sent.Add(name);
+            }
+            catch
+            {
+                failure = "連線中斷，剩下的檔案沒有傳。";
+                break;
+            }
+        }
+        _sendQueue.Clear();
+        _sending = false;
+
+        string done = sent.Count switch
+        {
+            0 => "",
+            1 => $"已送出「{sent[0]}」，對方存在「下載\\遠端協助收到的檔案」。",
+            _ => $"已送出 {sent.Count} 個檔案，對方存在「下載\\遠端協助收到的檔案」。",
+        };
+        if (skippedFolder) done += "資料夾沒有傳。";
+        ShowToast(failure is null ? done : (done + failure).Trim(), autoHide: true);
+    }
+
+    private static bool CanRead(string path)
+    {
+        try { using (File.OpenRead(path)) return true; } // 和傳送時同樣的開檔方式
+        catch { return false; }
+    }
+
+    private void ShowToast(string text, bool autoHide)
+    {
+        if (string.IsNullOrEmpty(text)) return;
+        ToastText.Text = text;
+        Toast.Visibility = Visibility.Visible;
+        _toastTimer.Stop();
+        if (autoHide) _toastTimer.Start();
     }
 
     // ---- 剪貼簿雙向同步 ----
@@ -295,14 +452,27 @@ public partial class RemoteScreenWindow : Window
             _client.QueueMouseMove(nx, ny); // 合流：只保留最新位置、定頻送出
     }
 
-    private void OnButton(MouseButtonEventArgs e, CoreMouseButton button, bool down)
+    // 左、右、中鍵與側鍵（上一頁／下一頁）都送給對方
+    private void OnMouseButton(object sender, MouseButtonEventArgs e)
     {
-        if (_client is null) return;
         Screen.Focus();
-        if (down) Screen.CaptureMouse(); else Screen.ReleaseMouseCapture();
+        CoreMouseButton? button = e.ChangedButton switch
+        {
+            System.Windows.Input.MouseButton.Left => CoreMouseButton.Left,
+            System.Windows.Input.MouseButton.Right => CoreMouseButton.Right,
+            System.Windows.Input.MouseButton.Middle => CoreMouseButton.Middle,
+            System.Windows.Input.MouseButton.XButton1 => CoreMouseButton.X1,
+            System.Windows.Input.MouseButton.XButton2 => CoreMouseButton.X2,
+            _ => null,
+        };
+        if (_client is not { } client || button is not { } b) return;
+        bool down = e.ButtonState == MouseButtonState.Pressed;
+        if (down) { _heldButtons.Add(b); Screen.CaptureMouse(); }
+        else { _heldButtons.Remove(b); if (_heldButtons.Count == 0) Screen.ReleaseMouseCapture(); }
         if (TryNormalize(e.GetPosition(Screen), out var nx, out var ny))
-            _ = _client.SendInputAsync(InputEvent.Move(nx, ny));
-        _ = _client.SendInputAsync(down ? InputEvent.MouseDown(button) : InputEvent.MouseUp(button));
+            _ = client.SendInputAsync(InputEvent.Move(nx, ny));
+        _ = client.SendInputAsync(down ? InputEvent.MouseDown(b) : InputEvent.MouseUp(b));
+        e.Handled = true; // 側鍵不要在本機觸發「上一頁」
     }
 
     private void OnWheel(object sender, MouseWheelEventArgs e)
@@ -319,15 +489,40 @@ public partial class RemoteScreenWindow : Window
         if (vk == 0) return;
         uint scan = MapVirtualKey((uint)vk, 0);
         if (scan == 0) return;
-        _ = _client.SendInputAsync(down
-            ? InputEvent.KeyDown((ushort)scan, IsExtended(key))
-            : InputEvent.KeyUp((ushort)scan, IsExtended(key)));
+        SendKey((ushort)scan, IsExtended(key), down);
         e.Handled = true;
+    }
+
+    private void SendKey(ushort scan, bool extended, bool down)
+    {
+        if (_client is not { } client) return;
+        if (down) _heldKeys.Add((scan, extended)); else _heldKeys.Remove((scan, extended));
+        _ = client.SendInputAsync(down ? InputEvent.KeyDown(scan, extended) : InputEvent.KeyUp(scan, extended));
+    }
+
+    /// <summary>本機不會再收到放開的鍵（切到別的視窗、焦點離開遠端畫面）：替對方把按著的鍵和滑鼠鍵放開。</summary>
+    private void ReleaseHeld()
+    {
+        if (_client is { } client)
+        {
+            foreach (var (scan, extended) in _heldKeys) _ = client.SendInputAsync(InputEvent.KeyUp(scan, extended));
+            foreach (var button in _heldButtons) _ = client.SendInputAsync(InputEvent.MouseUp(button));
+        }
+        _heldKeys.Clear();
+        _heldButtons.Clear();
+        if (Screen.IsMouseCaptured) Screen.ReleaseMouseCapture();
+    }
+
+    // Windows 鍵、Alt+Tab 等只在遠端畫面有焦點、連線中時送給對方；焦點在工具列或切到別的視窗就還給本機
+    private void UpdateKeyCapture()
+    {
+        if (_keyHook is not null) _keyHook.Active = _client is not null && IsActive && Screen.IsKeyboardFocused;
     }
 
     private static bool IsExtended(Key k) => k is Key.Right or Key.Left or Key.Up or Key.Down
         or Key.Home or Key.End or Key.PageUp or Key.PageDown or Key.Insert or Key.Delete
-        or Key.RightCtrl or Key.RightAlt or Key.NumLock or Key.PrintScreen or Key.Apps;
+        or Key.RightCtrl or Key.RightAlt or Key.NumLock or Key.PrintScreen or Key.Apps
+        or Key.LWin or Key.RWin or Key.Divide;
 
     [DllImport("user32.dll")]
     private static extern uint MapVirtualKey(uint uCode, uint uMapType);
