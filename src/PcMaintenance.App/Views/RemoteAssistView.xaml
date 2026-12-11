@@ -113,31 +113,34 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="{Binding Status}" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Status}" VerticalAlignment="Center" TextWrapping="Wrap" />
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"
                                 Visibility="{Binding VerificationCode, Converter={StaticResource TextToVisibility}}" Margin="12,0,0,0">
                         <TextBlock Text="驗證碼 " Style="{StaticResource SubtleText}" VerticalAlignment="Center" />
                         <TextBlock Text="{Binding VerificationCode}" FontWeight="Bold" Foreground="{StaticResource SuccessBrush}" VerticalAlignment="Center" />
                     </StackPanel>
-                    <ComboBox Grid.Column="2" ItemsSource="{Binding Monitors}" SelectedItem="{Binding SelectedMonitor}"
-                              DisplayMemberPath="Name" MinWidth="160" Margin="12,0,0,0"
-                              Visibility="{Binding IsConnected, Converter={StaticResource BoolToVisibility}}" />
-                    <Button Grid.Column="3" Content="傳檔" Style="{StaticResource SecondaryButton}" Margin="12,0,0,0"
-                            Click="OnSendFileClick"
-                            Visibility="{Binding IsConnected, Converter={StaticResource BoolToVisibility}}" />
-                    <Button Grid.Column="4" Content="中斷" Style="{StaticResource DangerButton}" Margin="12,0,0,0"
+                    <Button Grid.Column="2" Content="中斷" Style="{StaticResource DangerButton}" Margin="12,0,0,0"
                             Command="{Binding DisconnectCommand}"
                             Visibility="{Binding IsConnected, Converter={StaticResource BoolToVisibility}}" />
                 </Grid>
             </StackPanel>
         </ContentControl>
 
-        <!-- 遠端畫面 -->
-        <Border Grid.Row="1" Background="Black" CornerRadius="10" ClipToBounds="True">
-            <Image x:Name="Screen" Stretch="Uniform" SnapsToDevicePixels="True" Focusable="True" />
-        </Border>
+        <!-- 遠端畫面開在另一個視窗，這裡說明並提供叫出視窗的按鈕 -->
+        <ContentControl Grid.Row="1" Style="{StaticResource Card}" Padding="18,14" VerticalAlignment="Top">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0"
+                            Visibility="{Binding IsConnected, Converter={StaticResource BoolToVisibility}}">
+                    <Button Content="顯示遠端畫面" Style="{StaticResource SecondaryButton}" Click="OnShowScreenClick" />
+                    <Button Content="全螢幕" Style="{StaticResource SecondaryButton}" Click="OnFullScreenClick" Margin="8,0,0,0" />
+                </StackPanel>
+                <StackPanel>
+                    <TextBlock Text="遠端畫面" Style="{StaticResource SectionTitle}" Margin="0,0,0,4" />
+                    <TextBlock Style="{StaticResource SubtleText}" TextWrapping="Wrap"
+                               Text="對方按「允許」後，遠端畫面會開在另一個視窗，可以拖曳調整大小、最大化或切換全螢幕；切換螢幕、傳檔都在那個視窗上方的工具列。全螢幕時把滑鼠移到畫面最上方會出現工具列，按 Ctrl+Alt+Break 結束全螢幕。關閉遠端畫面視窗會中斷連線。" />
+                </StackPanel>
+            </DockPanel>
+        </ContentControl>
     </Grid>
 </UserControl>

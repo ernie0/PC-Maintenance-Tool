@@ -7,7 +7,7 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>RemoteAssistAgent</AssemblyName>
     <RootNamespace>PcMaintenance.Remote.AgentApp</RootNamespace>
-    <Version>0.2.1</Version>
+    <Version>0.2.2</Version>
     <AssemblyTitle>遠端協助（被控端）</AssemblyTitle>
     <Product>電腦維護工具 遠端協助被控端</Product>
     <ApplicationIcon>..\PcMaintenance.App\Assets\app.ico</ApplicationIcon>

@@ -10,11 +10,13 @@ public sealed record DecodedNv12(byte[] Nv12, int CodedWidth, int CodedHeight, i
 /// 用 Media Foundation 同步解碼器把 H.264（Annex B）解回 NV12。選同步（軟體）解碼器，
 /// 1080p30 在現代 CPU 綽綽有餘又最不容易出狀況；之後要再換硬體解碼可比照編碼器加自我測試。
 /// 由單一執行緒呼叫 <see cref="Decode"/>；每餵一段資料就把目前能吐的畫面全部交給 onFrame。
+/// onFrame 拿到的 NV12 陣列只在回呼期間有效（下一張會重用同一塊），要留著請自己複製。
 /// </summary>
 public sealed unsafe class H264Decoder : IDisposable
 {
     private readonly IMFTransform _mft;
     private int _codedW, _codedH, _strideY;
+    private byte[]? _nv12; // 每張畫面共用；onFrame 回傳後內容就會被下一張覆蓋
 
     public H264Decoder()
     {
@@ -53,22 +55,23 @@ public sealed unsafe class H264Decoder : IDisposable
             if (!provides)
             {
                 alloc = MediaFactory.MFCreateSample();
-                alloc.AddBuffer(MediaFactory.MFCreateMemoryBuffer(Math.Max(info.Size, 1)));
+                // 樣本會自己持有緩衝區；這裡的參考要放掉，否則每次呼叫都漏一整張畫面大小的原生記憶體
+                using (var outBuffer = MediaFactory.MFCreateMemoryBuffer(Math.Max(info.Size, 1)))
+                    alloc.AddBuffer(outBuffer);
                 buf.Sample = alloc;
             }
 
             var r = _mft.ProcessOutput(ProcessOutputFlags.None, 1, ref buf, out _);
             buf.Events?.Dispose();
 
-            if (r.Code == Mf.NeedMoreInput) { alloc?.Dispose(); return; }
+            if (r.Code == Mf.NeedMoreInput) { ReleaseOutput(buf.Sample, alloc); return; }
             if (r.Code == Mf.StreamChange)
             {
-                alloc?.Dispose();
-                if (buf.Sample is not null && !ReferenceEquals(buf.Sample, alloc)) buf.Sample.Dispose();
+                ReleaseOutput(buf.Sample, alloc);
                 ConfigureOutput();
                 continue;
             }
-            if (r.Failure) { alloc?.Dispose(); return; }
+            if (r.Failure) { ReleaseOutput(buf.Sample, alloc); return; }
 
             var outSample = buf.Sample!;
             try
@@ -76,17 +79,24 @@ public sealed unsafe class H264Decoder : IDisposable
                 long ts = outSample.SampleTime;
                 using var contiguous = outSample.ConvertToContiguousBuffer();
                 contiguous.Lock(out var p, out _, out var len);
-                byte[] nv12 = new byte[len];
-                new Span<byte>((void*)p, len).CopyTo(nv12);
+                if (_nv12 is null || _nv12.Length != len) _nv12 = new byte[len];
+                new Span<byte>((void*)p, len).CopyTo(_nv12);
                 contiguous.Unlock();
-                onFrame(new DecodedNv12(nv12, _codedW, _codedH, _strideY, ts));
+                onFrame(new DecodedNv12(_nv12, _codedW, _codedH, _strideY, ts));
             }
-            finally
-            {
-                if (!ReferenceEquals(outSample, alloc)) outSample.Dispose();
-                alloc?.Dispose();
-            }
+            finally { ReleaseOutput(outSample, alloc); }
         }
+    }
+
+    /// <summary>
+    /// 放掉一次 ProcessOutput 用到的樣本。Vortice 會把回傳的樣本包成新物件，即使它就是我們配的 alloc
+    /// （同一個原生樣本、沒有多加參考）；兩個都 Dispose 會多 Release 一次、提早釋放原生樣本。
+    /// 所以依原生指標判斷，同一個樣本只放一次。
+    /// </summary>
+    private static void ReleaseOutput(IMFSample? returned, IMFSample? alloc)
+    {
+        if (returned is not null && returned.NativePointer != (alloc?.NativePointer ?? IntPtr.Zero)) returned.Dispose();
+        alloc?.Dispose();
     }
 
     private static IMFTransform CreateDecoder()
