@@ -15,8 +15,13 @@
         <!-- 遠端畫面；全螢幕時佔滿兩列、工具列疊在上方 -->
         <Grid x:Name="ScreenArea" Grid.Row="1" Background="Black"
               AllowDrop="True" DragOver="OnScreenDragOver" Drop="OnScreenDrop">
-            <Image x:Name="Screen" Stretch="Uniform" SnapsToDevicePixels="True" Focusable="True"
-                   FocusVisualStyle="{x:Null}" AutomationProperties.Name="遠端畫面" />
+            <!-- 平常縮放到符合視窗（捲軸關閉）；「實際大小」時一個像素對一個像素，超出視窗就出現捲軸 -->
+            <ScrollViewer x:Name="ScreenScroll" Focusable="False"
+                          HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled">
+                <Image x:Name="Screen" Stretch="Uniform" SnapsToDevicePixels="True" Focusable="True"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                       FocusVisualStyle="{x:Null}" AutomationProperties.Name="遠端畫面" />
+            </ScrollViewer>
 
             <!-- 還沒有畫面或重連中：顯示目前狀態 -->
             <Border x:Name="Overlay" HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -43,18 +48,21 @@
         <Border x:Name="ToolBar" Grid.Row="0" VerticalAlignment="Top" Panel.ZIndex="1" Padding="12,8"
                 Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,0,0,1">
             <DockPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                     <ComboBox x:Name="MonitorPicker" ItemsSource="{Binding Monitors}" SelectedItem="{Binding SelectedMonitor}"
                               DisplayMemberPath="Name" MinWidth="160" VerticalContentAlignment="Center"
                               AutomationProperties.Name="要看的螢幕" ToolTip="被控電腦有多個螢幕時，切換要看的螢幕" />
                     <Button Content="傳檔" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Click="OnSendFileClick"
                             ToolTip="把檔案傳到對方的「下載\遠端協助收到的檔案」；也可以直接把檔案拖到遠端畫面上" />
+                    <Button x:Name="ScaleButton" Content="實際大小" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0"
+                            Click="OnScaleClick" ToolTip="不縮小，一個像素對一個像素，用捲軸看其他部分；對方螢幕比這個視窗大時，字會比較清楚" />
                     <Button x:Name="FullScreenButton" Content="全螢幕" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0"
                             Click="OnFullScreenClick" ToolTip="也可以按 Ctrl+Alt+Break 切換" />
                     <Button Content="中斷" Style="{StaticResource DangerButton}" Margin="8,0,0,0"
                             Command="{Binding DisconnectCommand}" />
                 </StackPanel>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <!-- 視窗拉窄放不下時換行，不會被右邊的按鈕切掉一半 -->
+                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <TextBlock Text="{Binding Status}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0"
                                 Visibility="{Binding VerificationCode, Converter={StaticResource TextToVisibility}}">
@@ -62,7 +70,17 @@
                         <TextBlock Text="{Binding VerificationCode}" FontWeight="Bold" Foreground="{StaticResource SuccessBrush}"
                                    VerticalAlignment="Center" />
                     </StackPanel>
-                </StackPanel>
+                    <!-- 連線品質：每秒更新 -->
+                    <TextBlock x:Name="QualityText" Style="{StaticResource SubtleText}" VerticalAlignment="Center" Margin="16,0,0,0"
+                               AutomationProperties.AutomationId="ConnectionQuality"
+                               ToolTip="延遲：畫面從對方送出到這邊解好的來回時間。網路慢時會自動降低畫質、減少張數，讓操作不卡。" />
+                    <Border x:Name="ReducedBadge" Visibility="Collapsed" VerticalAlignment="Center" Margin="10,0,0,0" Padding="8,2"
+                            Background="{StaticResource WarningSoftBrush}" BorderBrush="{StaticResource WarningLineBrush}"
+                            BorderThickness="1" CornerRadius="4">
+                        <TextBlock Text="網路較慢，已自動調低畫質" Foreground="{StaticResource WarningTextBrush}" FontSize="13"
+                                   AutomationProperties.AutomationId="QualityReduced" />
+                    </Border>
+                </WrapPanel>
             </DockPanel>
         </Border>
     </Grid>

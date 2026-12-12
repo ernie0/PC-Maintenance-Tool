@@ -143,3 +143,35 @@ public class InputEventTests
         Assert.False(InputEvent.TryDecode(bad, out _));
     }
 }
+
+public class StreamFeedbackTests
+{
+    [Fact]
+    public void Ack_round_trips_the_frame_timestamp()
+    {
+        long ts = 1234567890123;
+        Assert.True(StreamFeedback.TryDecodeAck(StreamFeedback.EncodeAck(ts), out long back));
+        Assert.Equal(ts, back);
+        Assert.False(StreamFeedback.TryDecodeAck(new byte[3], out _));
+    }
+
+    [Fact]
+    public void Stats_round_trip_and_clamp_out_of_range_values()
+    {
+        var stats = new StreamStats(RttMs: 87, BitrateKbps: 1450, FramesPerSecond: 24, Reduced: true);
+        Assert.True(StreamFeedback.TryDecodeStats(StreamFeedback.EncodeStats(stats), out var back));
+        Assert.Equal(stats, back);
+
+        Assert.True(StreamFeedback.TryDecodeStats(StreamFeedback.EncodeStats(new StreamStats(-5, 999_999, 400, false)), out var clamped));
+        Assert.Equal(new StreamStats(0, ushort.MaxValue, byte.MaxValue, false), clamped);
+    }
+
+    [Fact]
+    public void Stats_with_unknown_version_or_short_payload_are_ignored()
+    {
+        byte[] future = StreamFeedback.EncodeStats(new StreamStats(10, 100, 30, false));
+        future[0] = 2;
+        Assert.False(StreamFeedback.TryDecodeStats(future, out _));
+        Assert.False(StreamFeedback.TryDecodeStats(new byte[4], out _));
+    }
+}

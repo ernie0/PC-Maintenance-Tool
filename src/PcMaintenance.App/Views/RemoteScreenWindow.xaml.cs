@@ -27,11 +27,17 @@ public partial class RemoteScreenWindow : Window
     private readonly DispatcherTimer _clipTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
     private readonly DispatcherTimer _hintTimer = new() { Interval = TimeSpan.FromSeconds(4) };
     private readonly DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromSeconds(5) };
+    private readonly DispatcherTimer _qualityTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private ViewerClient? _client;
     private WriteableBitmap? _bitmap;
     private SystemKeyHook? _keyHook;
     private string? _clipLastSeen;
-    private bool _shown, _sessionEnded, _restoreFullScreen;
+    private bool _shown, _sessionEnded, _restoreFullScreen, _actualSize;
+
+    // 連線品質：本機每秒算張數與流量；延遲與是否降畫質來自被控端（舊版被控端不送）
+    private long _lastBytes, _lastFrames;
+    private StreamStats? _stats;
+    private DateTime _statsAt;
 
     private bool _fullScreen;
     private WindowState _savedState;
@@ -49,6 +55,8 @@ public partial class RemoteScreenWindow : Window
         InitializeComponent();
         WindowState = WindowState.Maximized; // 預設最大化；還原後是 1280×800，可自由拖曳大小
         RestorePlacement();
+        SetActualSize(_actualSize);
+        _qualityTimer.Tick += (_, _) => UpdateQuality();
 
         // 剪貼簿雙向同步：輪詢本機剪貼簿有變更就送到被控端
         _clipTimer.Tick += (_, _) => PollLocalClipboard();
@@ -82,6 +90,11 @@ public partial class RemoteScreenWindow : Window
         _client = client;
         _client.FrameRendered += OnFrame;
         _client.ClipboardReceived += OnClipboardReceived;
+        _client.StatsReceived += OnStats;
+        _lastBytes = client.ReceivedVideoBytes;
+        _lastFrames = client.DecodedFrames;
+        _stats = null;
+        _qualityTimer.Start();
         UpdateOverlay();
         UpdateKeyCapture();
     }
@@ -92,8 +105,12 @@ public partial class RemoteScreenWindow : Window
         {
             _client.FrameRendered -= OnFrame;
             _client.ClipboardReceived -= OnClipboardReceived;
+            _client.StatsReceived -= OnStats;
         }
         _client = null;
+        _qualityTimer.Stop();
+        QualityText.Text = "";
+        ReducedBadge.Visibility = Visibility.Collapsed;
         _heldKeys.Clear(); // 斷線時被控端會自己把按著的鍵放開
         _heldButtons.Clear();
         Interlocked.Exchange(ref _pendingFrame, null)?.Recycle();
@@ -144,6 +161,7 @@ public partial class RemoteScreenWindow : Window
         _clipTimer.Stop();
         _hintTimer.Stop();
         _toastTimer.Stop();
+        _qualityTimer.Stop();
         _keyHook?.Dispose();
         Detach();
         base.OnClosed(e);
@@ -168,6 +186,7 @@ public partial class RemoteScreenWindow : Window
             {
                 _bitmap = new WriteableBitmap(f.Width, f.Height, 96, 96, PixelFormats.Bgra32, null);
                 Screen.Source = _bitmap;
+                ApplyScale(); // 切換螢幕後解析度可能不同
             }
             _bitmap.WritePixels(new Int32Rect(0, 0, f.Width, f.Height), f.Bgra, f.Width * 4, 0);
             f.Recycle();
@@ -178,6 +197,66 @@ public partial class RemoteScreenWindow : Window
 
     private void UpdateOverlay() =>
         Overlay.Visibility = _client is null || _bitmap is null ? Visibility.Visible : Visibility.Collapsed;
+
+    // ---- 實際大小／符合視窗 ----
+
+    private void OnScaleClick(object sender, RoutedEventArgs e) => SetActualSize(!_actualSize);
+
+    private void SetActualSize(bool on)
+    {
+        _actualSize = on;
+        var bars = on ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
+        ScreenScroll.HorizontalScrollBarVisibility = bars;
+        ScreenScroll.VerticalScrollBarVisibility = bars;
+        ScaleButton.Content = on ? "符合視窗" : "實際大小";
+        ApplyScale();
+        Screen.Focus();
+    }
+
+    // 實際大小：依這個螢幕的縮放比例換算，讓一個遠端像素剛好對一個本機像素（125%、150% 縮放也不會被放大變糊）。
+    private void ApplyScale()
+    {
+        if (_actualSize && _bitmap is not null)
+        {
+            var dpi = VisualTreeHelper.GetDpi(this);
+            Screen.Stretch = Stretch.Fill;
+            Screen.Width = _bitmap.PixelWidth / dpi.DpiScaleX;
+            Screen.Height = _bitmap.PixelHeight / dpi.DpiScaleY;
+        }
+        else
+        {
+            Screen.Stretch = Stretch.Uniform;
+            Screen.Width = Screen.Height = double.NaN;
+        }
+    }
+
+    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+    {
+        base.OnDpiChanged(oldDpi, newDpi);
+        ApplyScale(); // 視窗拖到縮放比例不同的螢幕
+    }
+
+    // ---- 連線品質 ----
+
+    private void OnStats(StreamStats stats) => Dispatcher.BeginInvoke(() => { _stats = stats; _statsAt = DateTime.UtcNow; });
+
+    private void UpdateQuality()
+    {
+        if (_client is not { } client) return;
+        long bytes = client.ReceivedVideoBytes, frames = client.DecodedFrames;
+        long fps = frames - _lastFrames;
+        double mbps = (bytes - _lastBytes) * 8 / 1e6;
+        _lastBytes = bytes;
+        _lastFrames = frames;
+
+        bool fresh = _stats is not null && DateTime.UtcNow - _statsAt < TimeSpan.FromSeconds(3);
+        var parts = new List<string>();
+        if (fresh && _stats!.Value.RttMs > 0) parts.Add($"延遲 {_stats.Value.RttMs} ms");
+        if (fps == 0) parts.Add("畫面靜止");
+        else parts.Add($"每秒 {fps} 張　{Math.Max(mbps, 0.1):0.0} Mbps");
+        QualityText.Text = string.Join("　", parts);
+        ReducedBadge.Visibility = fresh && _stats!.Value.Reduced ? Visibility.Visible : Visibility.Collapsed;
+    }
 
     // ---- 全螢幕 ----
 
@@ -279,6 +358,7 @@ public partial class RemoteScreenWindow : Window
             Left = left; Top = top; Width = width; Height = height;
             WindowState = p[4] == "1" ? WindowState.Maximized : WindowState.Normal; // 最大化會開在上次那個螢幕
             _restoreFullScreen = p[5] == "1";
+            _actualSize = p.Length > 6 && p[6] == "1"; // 0.8.5 起多記「實際大小」
         }
         catch { /* 第一次使用或檔案壞掉：用預設（主螢幕最大化） */ }
 
@@ -295,7 +375,7 @@ public partial class RemoteScreenWindow : Window
             string line = string.Join(",",
                 bounds.Left.ToString(CultureInfo.InvariantCulture), bounds.Top.ToString(CultureInfo.InvariantCulture),
                 bounds.Width.ToString(CultureInfo.InvariantCulture), bounds.Height.ToString(CultureInfo.InvariantCulture),
-                state == WindowState.Maximized ? "1" : "0", _fullScreen ? "1" : "0");
+                state == WindowState.Maximized ? "1" : "0", _fullScreen ? "1" : "0", _actualSize ? "1" : "0");
             Directory.CreateDirectory(Path.GetDirectoryName(PlacementFile)!);
             File.WriteAllText(PlacementFile, line);
         }
@@ -479,6 +559,7 @@ public partial class RemoteScreenWindow : Window
     {
         if (_client is null) return;
         _ = _client.SendInputAsync(InputEvent.Wheel((short)e.Delta));
+        e.Handled = true; // 實際大小時，滾輪是捲對方的畫面，不是捲這邊的捲軸
     }
 
     private void OnKey(KeyEventArgs e, bool down)

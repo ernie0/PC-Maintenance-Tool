@@ -13,6 +13,7 @@ internal static class Mf
     public static readonly Guid H264 = new("34363248-0000-0010-8000-00AA00389B71");
     public static readonly Guid NV12 = new("3231564E-0000-0010-8000-00AA00389B71");
     public static readonly Guid CatVideoDecoder = new("d6c02d4b-6833-45b4-971a-05a4b04bab91");
+    public static readonly Guid LowLatency = new("9c27891a-ed7a-40e1-88e8-b22727a024ee"); // CODECAPI_AVLowLatencyMode
 
     public const uint EnumSync = 0x1, EnumHardware = 0x4, EnumSortAndFilter = 0x40;
 
