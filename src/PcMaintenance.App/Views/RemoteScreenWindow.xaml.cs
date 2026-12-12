@@ -111,6 +111,7 @@ public partial class RemoteScreenWindow : Window
         _qualityTimer.Stop();
         QualityText.Text = "";
         ReducedBadge.Visibility = Visibility.Collapsed;
+        BlockedNotice.Visibility = Visibility.Collapsed;
         _heldKeys.Clear(); // 斷線時被控端會自己把按著的鍵放開
         _heldButtons.Clear();
         Interlocked.Exchange(ref _pendingFrame, null)?.Recycle();
@@ -250,12 +251,16 @@ public partial class RemoteScreenWindow : Window
         _lastFrames = frames;
 
         bool fresh = _stats is not null && DateTime.UtcNow - _statsAt < TimeSpan.FromSeconds(3);
+        bool blocked = fresh && _stats!.Value.ScreenBlocked;
         var parts = new List<string>();
         if (fresh && _stats!.Value.RttMs > 0) parts.Add($"延遲 {_stats.Value.RttMs} ms");
-        if (fps == 0) parts.Add("畫面靜止");
+        if (blocked) parts.Add("對方畫面暫時看不到");
+        else if (frames == 0 && _stats is null) { } // 還在連線或重連中，什麼都還沒收到：不要寫「畫面靜止」誤導
+        else if (fps == 0) parts.Add("畫面靜止");
         else parts.Add($"每秒 {fps} 張　{Math.Max(mbps, 0.1):0.0} Mbps");
         QualityText.Text = string.Join("　", parts);
-        ReducedBadge.Visibility = fresh && _stats!.Value.Reduced ? Visibility.Visible : Visibility.Collapsed;
+        ReducedBadge.Visibility = fresh && !blocked && _stats!.Value.Reduced ? Visibility.Visible : Visibility.Collapsed;
+        BlockedNotice.Visibility = blocked ? Visibility.Visible : Visibility.Collapsed;
     }
 
     // ---- 全螢幕 ----

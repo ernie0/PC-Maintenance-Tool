@@ -18,4 +18,8 @@
     <ProjectReference Include="..\PcMaintenance.Remote.Core\PcMaintenance.Remote.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="PcMaintenance.Remote.Agent.Tests" />
+  </ItemGroup>
+
 </Project>

@@ -167,6 +167,17 @@ public class StreamFeedbackTests
     }
 
     [Fact]
+    public void Screen_blocked_flag_round_trips_independently_of_reduced()
+    {
+        var blocked = new StreamStats(40, 3000, 0, Reduced: false, ScreenBlocked: true);
+        Assert.True(StreamFeedback.TryDecodeStats(StreamFeedback.EncodeStats(blocked), out var back));
+        Assert.Equal(blocked, back);
+
+        // 只認得 bit0 的舊版控制端看到的仍是「沒降畫質」
+        Assert.Equal(2, StreamFeedback.EncodeStats(blocked)[6]);
+    }
+
+    [Fact]
     public void Stats_with_unknown_version_or_short_payload_are_ignored()
     {
         byte[] future = StreamFeedback.EncodeStats(new StreamStats(10, 100, 30, false));

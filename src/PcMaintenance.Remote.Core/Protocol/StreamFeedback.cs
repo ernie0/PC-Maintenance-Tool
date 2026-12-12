@@ -7,12 +7,16 @@ namespace PcMaintenance.Remote.Core.Protocol;
 /// <param name="BitrateKbps">編碼器目前的位元率。</param>
 /// <param name="FramesPerSecond">最近一秒送出的畫面張數；畫面沒變化時為 0。</param>
 /// <param name="Reduced">是否因網路跟不上而自動降低了畫質。</param>
-public readonly record struct StreamStats(int RttMs, int BitrateKbps, int FramesPerSecond, bool Reduced);
+/// <param name="ScreenBlocked">
+/// 被控端暫時擷取不到畫面：多半是對方出現了 UAC 權限確認視窗、鎖定畫面或登入畫面（一般權限的程式看不到這些安全桌面），
+/// 被控端會一直重試，對方處理完就自動恢復。
+/// </param>
+public readonly record struct StreamStats(int RttMs, int BitrateKbps, int FramesPerSecond, bool Reduced, bool ScreenBlocked = false);
 
 /// <summary>
 /// <see cref="FrameType.VideoAck"/> 與 <see cref="FrameType.StreamStats"/> 的編碼。
 /// 回報框：[8 byte 大端時間戳]，就是那張 <see cref="VideoPayload"/> 的時間戳。
-/// 品質框：[1 byte 版本=1][2 byte 延遲][2 byte 位元率 kbps][1 byte 張數][1 byte 旗標]，數值都是大端、超出範圍就截到上限。
+/// 品質框：[1 byte 版本=1][2 byte 延遲][2 byte 位元率 kbps][1 byte 張數][1 byte 旗標：bit0 已降畫質、bit1 畫面暫時看不到]，數值都是大端、超出範圍就截到上限。
 /// 舊版程式收到這兩種框會直接略過，所以新舊版可以互連，只是少了流量控制與品質顯示。
 /// </summary>
 public static class StreamFeedback
@@ -45,7 +49,7 @@ public static class StreamFeedback
         BinaryPrimitives.WriteUInt16BigEndian(buffer.AsSpan(1), (ushort)Math.Clamp(stats.RttMs, 0, ushort.MaxValue));
         BinaryPrimitives.WriteUInt16BigEndian(buffer.AsSpan(3), (ushort)Math.Clamp(stats.BitrateKbps, 0, ushort.MaxValue));
         buffer[5] = (byte)Math.Clamp(stats.FramesPerSecond, 0, byte.MaxValue);
-        buffer[6] = (byte)(stats.Reduced ? 1 : 0);
+        buffer[6] = (byte)((stats.Reduced ? 1 : 0) | (stats.ScreenBlocked ? 2 : 0));
         return buffer;
     }
 
@@ -57,7 +61,8 @@ public static class StreamFeedback
             BinaryPrimitives.ReadUInt16BigEndian(payload[1..]),
             BinaryPrimitives.ReadUInt16BigEndian(payload[3..]),
             payload[5],
-            (payload[6] & 1) != 0);
+            (payload[6] & 1) != 0,
+            (payload[6] & 2) != 0);
         return true;
     }
 }

@@ -36,6 +36,13 @@ public sealed class ViewerClient : IDisposable
     private int _latestMove = -1; // 合流用：打包的 (nx<<16 | ny)，-1 代表沒有待送的滑鼠移動
     private int _displayW, _displayH;
     private long _videoBytes, _decodedFrames;
+    private volatile bool _statsSeen;
+
+    /// <summary>
+    /// 新版被控端每秒都會送連線品質；收過一次之後，這麼久完全沒收到資料就當作網路已無聲斷掉，結束這條連線交給自動重連。
+    /// 舊版被控端不送，不套用（靠 TCP 保活）。
+    /// </summary>
+    public static readonly TimeSpan SilenceTimeout = TimeSpan.FromSeconds(10);
     private IReadOnlyList<MonitorDescriptor> _monitors = [];
     private int _currentMonitor;
 
@@ -67,7 +74,7 @@ public sealed class ViewerClient : IDisposable
     {
         using var tcp = new TcpClient();
         await tcp.ConnectAsync(host, port, ct).ConfigureAwait(false);
-        tcp.NoDelay = true;
+        TcpKeepAlive.Apply(tcp.Client);
 
         using var link = await SecureSession.HandshakeAsync(tcp.GetStream(), isInitiator: true, ct).ConfigureAwait(false);
         VerificationCodeReady?.Invoke(link.VerificationCode); // 等對方按允許時就要能核對
@@ -98,11 +105,18 @@ public sealed class ViewerClient : IDisposable
 
         using var pumpCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var movePump = MovePumpAsync(pumpCts.Token);
+        using var silence = CancellationTokenSource.CreateLinkedTokenSource(ct);
         try
         {
             while (!ct.IsCancellationRequested)
             {
-                var msg = await link.ReceiveAsync(ct).ConfigureAwait(false);
+                if (_statsSeen) silence.CancelAfter(SilenceTimeout); // 每收到一筆就重新計時
+                (FrameType Type, byte[] Payload)? msg;
+                try { msg = await link.ReceiveAsync(silence.Token).ConfigureAwait(false); }
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+                {
+                    throw new TimeoutException($"{SilenceTimeout.TotalSeconds:0} 秒沒有收到對方的資料，網路可能已中斷");
+                }
                 if (msg is null) break;
                 Handle(msg.Value.Type, msg.Value.Payload);
             }
@@ -203,7 +217,7 @@ public sealed class ViewerClient : IDisposable
                 }
                 break;
             case FrameType.StreamStats:
-                if (StreamFeedback.TryDecodeStats(payload, out var stats)) StatsReceived?.Invoke(stats);
+                if (StreamFeedback.TryDecodeStats(payload, out var stats)) { _statsSeen = true; StatsReceived?.Invoke(stats); }
                 break;
             case FrameType.MonitorList:
                 _monitors = MonitorProtocol.DecodeList(payload);
