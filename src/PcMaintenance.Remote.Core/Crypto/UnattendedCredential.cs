@@ -15,6 +15,26 @@ public static class UnattendedCredential
     private const int HashSize = 32;
     private const string Scheme = "pbkdf2$sha256$";
 
+    /// <summary>固定密碼的最短長度。</summary>
+    public const int MinimumLength = 8;
+
+    /// <summary>
+    /// 固定密碼夠不夠強：夠強回 null，否則回給使用者看的原因。
+    /// 固定密碼不會自動換、又沒有人按「允許」把關，所以設定時就擋掉太短或太單純的密碼。
+    /// </summary>
+    public static string? Weakness(string? password)
+    {
+        if (string.IsNullOrEmpty(password)) return "請輸入密碼。";
+        if (password.Length < MinimumLength) return $"密碼太短，至少要 {MinimumLength} 個字。";
+
+        int kinds = (password.Any(char.IsLetter) ? 1 : 0)
+                  + (password.Any(char.IsDigit) ? 1 : 0)
+                  + (password.Any(c => !char.IsLetterOrDigit(c)) ? 1 : 0);
+        if (kinds < 2) return "密碼太單純，請混用文字、數字、符號其中至少兩種。";
+        if (password.Distinct().Count() < 5) return "密碼裡重複的字太多，請換一組不好猜的。";
+        return null;
+    }
+
     /// <summary>把密碼雜湊成可存檔的字串。空字串視為無效。</summary>
     public static string Hash(string password, int iterations = DefaultIterations)
     {

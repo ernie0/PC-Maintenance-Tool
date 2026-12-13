@@ -14,7 +14,18 @@ public partial class RemoteAssistView : UserControl
     public RemoteAssistView()
     {
         InitializeComponent();
-        DataContextChanged += (_, _) => { if (DataContext is RemoteAssistViewModel vm) RemoteSessionWindows.Track(vm); };
+        DataContextChanged += (_, _) =>
+        {
+            if (DataContext is not RemoteAssistViewModel vm) return;
+            RemoteSessionWindows.Track(vm);
+            // 分頁切回來會重建；密碼框不能繫結，把這次工作階段已輸入的固定密碼放回去。
+            if (FixedPasswordBox.Password != vm.UnattendedPassword) FixedPasswordBox.Password = vm.UnattendedPassword;
+        };
+    }
+
+    private void OnFixedPasswordChanged(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is RemoteAssistViewModel vm) vm.UnattendedPassword = FixedPasswordBox.Password;
     }
 
     private void OnShowScreenClick(object sender, RoutedEventArgs e)

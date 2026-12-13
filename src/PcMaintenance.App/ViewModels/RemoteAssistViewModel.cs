@@ -39,6 +39,11 @@ public sealed partial class RemoteAssistViewModel : PageViewModel
     [ObservableProperty] private bool _unattendedMode;
     /// <summary>無人值守的固定密碼（被控電腦設定的那組，不是每次換的一次性密碼）。</summary>
     [ObservableProperty] private string _unattendedPassword = "";
+    /// <summary>
+    /// 這台控制端的識別碼（身分指紋的前幾碼）。對方的設定由系統管理員鎖定時，核准配對前會拿它和對方畫面上的核對。
+    /// 勾選無人值守時才讀取（或建立）身分，所以平常是空的。
+    /// </summary>
+    [ObservableProperty] private string _controllerId = "";
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ConnectByCodeCommand), nameof(SearchLanCommand))]
     private bool _isSearching;
@@ -65,6 +70,11 @@ public sealed partial class RemoteAssistViewModel : PageViewModel
     private ControllerIdentity? _identity;
     private ControllerIdentity Identity => _identity ??= ControllerIdentity.LoadOrCreate(Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PcMaintenance", "remote-controller.key"));
+
+    partial void OnUnattendedModeChanged(bool value)
+    {
+        if (value && ControllerId.Length == 0) ControllerId = SessionBinding.ShortId(Identity.Fingerprint);
+    }
 
     /// <summary>目前連線（已連時非 null），View 用它掛畫面與輸入。</summary>
     public ViewerClient? Client { get; private set; }

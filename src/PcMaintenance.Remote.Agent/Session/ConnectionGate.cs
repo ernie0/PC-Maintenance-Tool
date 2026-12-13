@@ -170,7 +170,7 @@ public sealed class ConnectionGate
 
     /// <summary>
     /// 判斷一條無人值守連線（持有 <see cref="ConnectionGate._lock"/> 時呼叫）。通過就直接發重連票、不用按允許；
-    /// 密碼錯誤比照一次性密碼累計、達上限鎖一分鐘。
+    /// 密碼錯誤比照一次性密碼累計、達上限鎖一分鐘。只有已配對、或開放配對期間的電腦才會被驗密碼。
     /// </summary>
     private DirectAuthDecision DecideUnattendedLocked(DirectAuthRequest request, byte[] channelBinding,
         DateTimeOffset now, ref string? notice)
@@ -204,8 +204,14 @@ public sealed class ConnectionGate
                 return DirectAuthDecision.Rejected("無人值守密碼錯誤");
 
             case UnattendedResult.NotPaired:
+                // 沒配對、也沒開放配對時不驗密碼，所以不計入輸錯次數（陌生的電腦沒辦法靠它把別人鎖在外面）。
                 return DirectAuthDecision.Rejected(
-                    "這台電腦還沒有把你的電腦配對為可連線；請在被控電腦上開啟「開放新的控制端配對」後再連一次");
+                    "這台電腦還沒有把你的電腦配對為可連線；請在被控電腦的「無人值守連線設定」按「開放配對」後再連一次");
+
+            case UnattendedResult.PairingRequested:
+                _failedAttempts = 0; // 密碼是對的
+                return DirectAuthDecision.Rejected(
+                    "已送出配對要求。這台電腦的無人值守設定已鎖定，請系統管理員在被控電腦的「無人值守連線設定」核准後再連一次");
 
             default: // SignatureInvalid / Disabled
                 return DirectAuthDecision.Rejected("無法確認你的電腦身分，請重新配對這台電腦");
