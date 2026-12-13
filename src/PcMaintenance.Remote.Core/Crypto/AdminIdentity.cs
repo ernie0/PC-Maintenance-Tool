@@ -28,6 +28,36 @@ public static class SessionBinding
     public static string Fingerprint(byte[] adminPublicKey) =>
         Convert.ToHexString(SHA256.HashData(adminPublicKey));
 
+    /// <summary>
+    /// 無人值守用：控制端用身分私鑰簽這條連線的通道綁定值（見 <see cref="SessionKeys.ChannelBinding"/>）。
+    /// 加一段固定前綴做網域分隔，和 <see cref="Sign"/> 的用途區分開，簽章不會互相挪用。
+    /// </summary>
+    public static byte[] SignChannel(ECDsa identityPrivate, byte[] channelBinding) =>
+        identityPrivate.SignData(ComposeChannel(channelBinding), HashAlgorithmName.SHA256);
+
+    /// <summary>被控端用送來的身分公鑰驗證通道綁定簽章；公鑰格式錯或驗不過都回 false。</summary>
+    public static bool VerifyChannel(byte[] identityPublicKey, byte[] channelBinding, byte[] signature)
+    {
+        using var ec = ECDsa.Create();
+        try
+        {
+            ec.ImportSubjectPublicKeyInfo(identityPublicKey, out _);
+            return ec.VerifyData(ComposeChannel(channelBinding), signature, HashAlgorithmName.SHA256);
+        }
+        catch (CryptographicException) { return false; }
+        catch (ArgumentException) { return false; }
+    }
+
+    private static readonly byte[] ChannelPrefix = Encoding.UTF8.GetBytes("pcm-remote-unattended-v1\n");
+
+    private static byte[] ComposeChannel(byte[] channelBinding)
+    {
+        byte[] buffer = new byte[ChannelPrefix.Length + channelBinding.Length];
+        ChannelPrefix.CopyTo(buffer, 0);
+        channelBinding.CopyTo(buffer, ChannelPrefix.Length);
+        return buffer;
+    }
+
     private static byte[] Compose(string requestId, byte[] controllerPublicKey)
     {
         byte[] id = Encoding.UTF8.GetBytes(requestId);

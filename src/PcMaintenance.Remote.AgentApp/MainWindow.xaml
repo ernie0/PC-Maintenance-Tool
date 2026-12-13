@@ -62,6 +62,23 @@
 
         <TextBlock x:Name="NoticeText" Foreground="{StaticResource AmberTextBrush}" TextWrapping="Wrap" Margin="2,10,0,0"
                    Visibility="Collapsed" />
+
+        <!-- 無人值守 -->
+        <Border Height="1" Background="{StaticResource DividerBrush}" Margin="0,14,0,12" />
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="無人值守連線" FontWeight="SemiBold" FontSize="13" />
+                <TextBlock x:Name="UnattendedStatus" Style="{StaticResource SubtleText}" FontSize="12" Margin="0,2,0,0"
+                           TextWrapping="Wrap" />
+            </StackPanel>
+            <Button Grid.Column="1" x:Name="UnattendedButton" Content="設定…" Style="{StaticResource SecondaryButton}"
+                    Click="OnUnattendedSettingsClick" VerticalAlignment="Center" Margin="10,0,0,0" />
+        </Grid>
+
         <TextBlock x:Name="FooterText" Style="{StaticResource SubtleText}" FontSize="12" Margin="2,12,0,0" />
     </StackPanel>
 </Window>

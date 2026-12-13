@@ -5,6 +5,13 @@ using PcMaintenance.Remote.Core.Transport;
 
 namespace PcMaintenance.Remote.Agent.Session;
 
+/// <summary>一條連線開始被遠端操作時的資訊。</summary>
+/// <param name="Who">顯示用名稱：有人值守時是控制端填的名稱，無人值守時是配對清單裡的名稱。</param>
+/// <param name="VerificationCode">這條連線的六位數驗證碼。</param>
+/// <param name="Unattended">是不是無人值守連線（沒有人按允許）。</param>
+/// <param name="ShowIndicator">被控端要不要顯示「正在被遠端」提示（員工電腦顯示、無人工地電腦不顯示）。</param>
+public readonly record struct AgentSessionStart(string Who, string VerificationCode, bool Unattended, bool ShowIndicator);
+
 /// <summary>
 /// 被控端的 TCP 監聽器（區網直連）。一次只服務一條連線——同時多個控制端操作同一台會打架，所以依序處理。
 /// 每條連線：交握（加密）→ 連線驗證（<see cref="DirectAuth"/>）→ 通過才開始送畫面。
@@ -27,8 +34,8 @@ public sealed class AgentListener
     /// <summary>交握完成、驗證碼可顯示時觸發（每條連線一次，驗證之前）。</summary>
     public event Action<string>? VerificationCodeReady;
 
-    /// <summary>驗證通過、開始被遠端操作：(控制端名稱, 驗證碼)。</summary>
-    public event Action<string, string>? SessionStarted;
+    /// <summary>驗證通過、開始被遠端操作。</summary>
+    public event Action<AgentSessionStart>? SessionStarted;
 
     /// <summary>一條已開始的連線結束。</summary>
     public event Action? SessionEnded;
@@ -83,7 +90,7 @@ public sealed class AgentListener
         var (request, decision) = await DirectAuth.ServeAsync(link,
             (req, notifyWaiting, token) => _gate is null
                 ? Task.FromResult(DirectAuthDecision.Accepted(null))
-                : _gate.DecideAsync(req, link.VerificationCode, remote, notifyWaiting, token),
+                : _gate.DecideAsync(req, link.VerificationCode, remote, notifyWaiting, token, link.ChannelBinding),
             ct).ConfigureAwait(false);
 
         if (!decision.Accept)
@@ -95,7 +102,9 @@ public sealed class AgentListener
         using var sessionCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         _currentSession = sessionCts;
         _gate?.SessionStarted();
-        SessionStarted?.Invoke(request?.AdminName ?? "", link.VerificationCode);
+        SessionStarted?.Invoke(new AgentSessionStart(
+            decision.Unattended ? (decision.ControllerLabel ?? request?.AdminName ?? "") : request?.AdminName ?? "",
+            link.VerificationCode, decision.Unattended, decision.ShowIndicator));
         try
         {
             await using var session = new AgentSession(link, _options);

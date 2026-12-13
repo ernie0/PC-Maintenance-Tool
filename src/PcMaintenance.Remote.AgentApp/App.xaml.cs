@@ -16,9 +16,12 @@ public sealed record AgentStartup
     /// <summary>「這台的 IP」改顯示示範位址，只供使用說明書截圖（公開文件不能露出真實位址）。</summary>
     public bool SampleAddresses { get; init; }
 
+    /// <summary>開機時由系統服務帶起（無人值守）時最小化啟動，不打擾使用者。</summary>
+    public bool Minimized { get; init; }
+
     /// <summary>
     /// --bind 127.0.0.1 只接受本機連線（單機測試時不會跳出防火牆詢問）；--port、--discovery-port 改 port；
-    /// --sample-addresses 顯示示範位址（說明書截圖用）。
+    /// --sample-addresses 顯示示範位址（說明書截圖用）；--minimized 最小化啟動（服務帶起無人值守用）。
     /// </summary>
     public static AgentStartup Parse(string[] args)
     {
@@ -32,6 +35,7 @@ public sealed record AgentStartup
                 case "--port" when int.TryParse(value, out int p): result = result with { Port = p }; break;
                 case "--discovery-port" when int.TryParse(value, out int d): result = result with { DiscoveryPort = d }; break;
                 case "--sample-addresses": result = result with { SampleAddresses = true }; break;
+                case "--minimized": result = result with { Minimized = true }; break;
             }
         }
         return result;

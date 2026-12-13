@@ -1,0 +1,70 @@
+<Window x:Class="PcMaintenance.Remote.AgentApp.UnattendedWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="無人值守連線設定" Width="480" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource WindowBrush}" Foreground="{StaticResource TextBrush}"
+        FontFamily="Microsoft JhengHei UI" FontSize="14"
+        TextOptions.TextFormattingMode="Display" UseLayoutRounding="True">
+    <StackPanel Margin="22,20,22,18">
+        <TextBlock Text="無人值守連線" FontSize="17" FontWeight="SemiBold" />
+        <TextBlock Style="{StaticResource SubtleText}" TextWrapping="Wrap" Margin="0,6,0,0"
+                   Text="開啟後，已配對的電腦不用現場的人按「允許」也能連入這台電腦。連線仍需要這裡設定的固定密碼，而且只有配對過的電腦能連。" />
+
+        <CheckBox x:Name="EnableCheck" Content="開啟無人值守連線" Margin="0,16,0,0" FontWeight="SemiBold"
+                  Checked="OnEnableChanged" Unchecked="OnEnableChanged" />
+
+        <ContentControl Style="{StaticResource Card}" Margin="0,14,0,0">
+            <StackPanel>
+                <TextBlock Text="固定密碼" FontWeight="SemiBold" />
+                <TextBlock x:Name="PasswordState" Style="{StaticResource SubtleText}" FontSize="13" Margin="0,2,0,0" />
+                <Grid Margin="0,8,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <PasswordBox x:Name="PasswordBox" Padding="6,5" VerticalContentAlignment="Center" />
+                    <Button Grid.Column="1" Content="設定密碼" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0"
+                            Click="OnSetPasswordClick" />
+                    <Button Grid.Column="2" Content="清除" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0"
+                            Click="OnClearPasswordClick" />
+                </Grid>
+                <TextBlock Style="{StaticResource SubtleText}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap"
+                           Text="密碼只存成加密雜湊、不存原文。請用不好猜的密碼，並只給信任的資訊人員。" />
+            </StackPanel>
+        </ContentControl>
+
+        <ContentControl Style="{StaticResource Card}" Margin="0,12,0,0">
+            <StackPanel>
+                <TextBlock Text="這台電腦的類型" FontWeight="SemiBold" />
+                <RadioButton x:Name="KindEmployee" Content="員工電腦：被連時在螢幕上顯示「正在被遠端」提示" Margin="0,8,0,0"
+                             Checked="OnKindChanged" />
+                <RadioButton x:Name="KindUnmanned" Content="無人工地電腦：被連時不顯示提示（現場沒有人）" Margin="0,6,0,0"
+                             Checked="OnKindChanged" />
+            </StackPanel>
+        </ContentControl>
+
+        <ContentControl Style="{StaticResource Card}" Margin="0,12,0,0">
+            <StackPanel>
+                <CheckBox x:Name="AllowPairingCheck" Content="開放新的控制端配對" FontWeight="SemiBold"
+                          Checked="OnAllowPairingChanged" Unchecked="OnAllowPairingChanged" />
+                <TextBlock Style="{StaticResource SubtleText}" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"
+                           Text="第一次設定時打開：帶著固定密碼第一次連進來的電腦會被登錄成「已配對」。配對好之後請關閉，之後只有下面清單裡的電腦能連。" />
+
+                <TextBlock Text="已配對的控制端" FontWeight="SemiBold" Margin="0,12,0,0" />
+                <ListBox x:Name="PairedList" Height="104" Margin="0,6,0,0" />
+                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                    <Button Content="移除所選" Style="{StaticResource DangerButton}" Click="OnRemovePairedClick" />
+                    <Button Content="全部移除" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Click="OnClearPairedClick" />
+                </StackPanel>
+            </StackPanel>
+        </ContentControl>
+
+        <TextBlock x:Name="ErrorText" Foreground="{StaticResource DangerBrush}" TextWrapping="Wrap" Margin="2,12,0,0"
+                   Visibility="Collapsed" />
+
+        <Button Content="關閉" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Right" Margin="0,14,0,0"
+                MinWidth="96" IsCancel="True" Click="OnCloseClick" />
+    </StackPanel>
+</Window>

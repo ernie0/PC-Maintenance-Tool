@@ -6,11 +6,12 @@ namespace PcMaintenance.Remote.Core.Crypto;
 /// <summary>金鑰交換導出的一次連線金鑰，以及雙方要人工核對的驗證碼。</summary>
 public sealed class SessionKeys
 {
-    internal SessionKeys(byte[] sendKey, byte[] recvKey, string verificationCode)
+    internal SessionKeys(byte[] sendKey, byte[] recvKey, string verificationCode, byte[] channelBinding)
     {
         SendKey = sendKey;
         RecvKey = recvKey;
         VerificationCode = verificationCode;
+        ChannelBinding = channelBinding;
     }
 
     internal byte[] SendKey { get; }
@@ -18,6 +19,12 @@ public sealed class SessionKeys
 
     /// <summary>兩端畫面上各顯示一次、由使用者口頭核對的六位數驗證碼，用來擋中間人。</summary>
     public string VerificationCode { get; }
+
+    /// <summary>
+    /// 這條連線的綁定值（32 byte，兩端相同）。控制端用長期身分私鑰簽這個值，
+    /// 被控端用送來的公鑰驗章，證明對方握有身分私鑰、且簽的就是這條連線（擋側錄重放、擋中間人）。
+    /// </summary>
+    public byte[] ChannelBinding { get; }
 
     public SecureChannel CreateChannel() => new(SendKey, RecvKey);
 }

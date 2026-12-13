@@ -1,8 +1,10 @@
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PcMaintenance.App.Services;
+using PcMaintenance.Remote.Core.Crypto;
 using PcMaintenance.Remote.Core.Discovery;
 using PcMaintenance.Remote.Core.Protocol;
 using PcMaintenance.Remote.Viewer.Net;
@@ -32,6 +34,11 @@ public sealed partial class RemoteAssistViewModel : PageViewModel
     [ObservableProperty] private string _connectCode = "";
     [ObservableProperty] private string _connectPassword = "";
     [ObservableProperty] private bool _showAdvanced;
+
+    /// <summary>無人值守連線：對方不在電腦前，用被控電腦設定的固定密碼連、不需要對方按允許。</summary>
+    [ObservableProperty] private bool _unattendedMode;
+    /// <summary>無人值守的固定密碼（被控電腦設定的那組，不是每次換的一次性密碼）。</summary>
+    [ObservableProperty] private string _unattendedPassword = "";
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ConnectByCodeCommand), nameof(SearchLanCommand))]
     private bool _isSearching;
@@ -53,6 +60,11 @@ public sealed partial class RemoteAssistViewModel : PageViewModel
 
     /// <summary>區網直連驗證通過後被控端發的重連票：斷線自動重連時用它，免再輸密碼、免對方再按允許。</summary>
     private string? _resumeTicket;
+
+    /// <summary>這台控制端的長期身分（無人值守時用來向被控端證明是已配對的電腦）；第一次用時建立並存檔。</summary>
+    private ControllerIdentity? _identity;
+    private ControllerIdentity Identity => _identity ??= ControllerIdentity.LoadOrCreate(Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PcMaintenance", "remote-controller.key"));
 
     /// <summary>目前連線（已連時非 null），View 用它掛畫面與輸入。</summary>
     public ViewerClient? Client { get; private set; }
@@ -98,7 +110,11 @@ public sealed partial class RemoteAssistViewModel : PageViewModel
         string code = LanDiscoveryProtocol.NormalizeCode(ConnectCode);
         if (!LanDiscoveryProtocol.IsValidCode(code)) { Status = "請輸入對方被控端視窗上的 9 位數代碼"; return; }
         string password = DigitsOnly(ConnectPassword);
-        if (password.Length != 6) { Status = "請輸入對方被控端視窗上的 6 位數密碼"; return; }
+        if (UnattendedMode)
+        {
+            if (string.IsNullOrEmpty(UnattendedPassword)) { Status = "請輸入對方電腦設定的無人值守固定密碼"; return; }
+        }
+        else if (password.Length != 6) { Status = "請輸入對方被控端視窗上的 6 位數密碼"; return; }
 
         string shown = LanDiscoveryProtocol.FormatCode(code);
         IsSearching = true;
@@ -156,20 +172,27 @@ public sealed partial class RemoteAssistViewModel : PageViewModel
     {
         _resumeTicket = null;
         string admin = AdminName.Trim();
+        bool unattended = UnattendedMode;
+        string fixedPassword = UnattendedPassword;
+        // 無人值守才帶身分（被控端靠它認得這台是已配對的電腦）；一般連線不需要。
+        ControllerIdentity? identity = unattended ? Identity : null;
         Start(client =>
         {
-            client.AwaitingConsent += () =>
-                Ui(() => Status = $"密碼正確，等 {targetName} 那邊按「允許」…請和對方核對驗證碼");
+            client.AwaitingConsent += () => Ui(() => Status = unattended
+                ? $"正在連線到 {targetName}…請和對方核對驗證碼"
+                : $"密碼正確，等 {targetName} 那邊按「允許」…請和對方核對驗證碼");
             client.Authorized += ticket =>
             {
                 _resumeTicket = ticket;
-                Ui(() => { Status = $"已連線：{targetName}"; ConnectPassword = ""; }); // 密碼只能用一次，清掉免得誤用
+                Ui(() => { Status = $"已連線：{targetName}"; if (!unattended) ConnectPassword = ""; }); // 一次性密碼只能用一次，清掉免得誤用
             };
-            // 斷線重連時改用重連票，對方不用再按一次允許。
-            var auth = _resumeTicket is { } ticket
+            // 斷線重連時先用重連票（對方不用再允許）；票過期後：無人值守用固定密碼＋身分自動重連，一般連線則要重新輸入密碼。
+            DirectAuthRequest auth = _resumeTicket is { } ticket
                 ? new DirectAuthRequest { AdminName = admin, ResumeTicket = ticket }
-                : new DirectAuthRequest { AdminName = admin, Password = password };
-            return client.RunAsync(host, port, _cts!.Token, auth);
+                : unattended
+                    ? new DirectAuthRequest { AdminName = admin, UnattendedPassword = fixedPassword }
+                    : new DirectAuthRequest { AdminName = admin, Password = password };
+            return client.RunAsync(host, port, _cts!.Token, auth, identity);
         });
     }
 
