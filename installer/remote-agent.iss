@@ -38,6 +38,8 @@ Name: "chinesetraditional"; MessagesFile: "compiler:Languages\ChineseTraditional
 
 [Tasks]
 Name: "desktopicon"; Description: "建立桌面捷徑（方便同事需要協助時打開）"; GroupDescription: "捷徑："
+; 無人值守：裝成系統服務，開機就在背景、沒有人在電腦前也能被連入。預設不勾，需要時再開。
+Name: "unattendedservice"; Description: "開機自動啟動被控端（系統服務，無人值守連線用）"; GroupDescription: "無人值守："; Flags: unchecked
 
 [InstallDelete]
 ; 0.1.0 是主控台版：啟動批次檔、讀我、主控台程式與它自帶的執行環境檔案，以及舊捷徑。
@@ -67,10 +69,15 @@ Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=PcMaintRemoteAssist-UDP"; Flags: runhidden
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=PcMaintRemoteAssist-TCP dir=in action=allow protocol=TCP localport=18010 program=""{app}\RemoteAssistAgent.exe"""; Flags: runhidden
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=PcMaintRemoteAssist-UDP dir=in action=allow protocol=UDP localport=18011 program=""{app}\RemoteAssistAgent.exe"""; Flags: runhidden
+; 無人值守：安裝（註冊並啟動）系統服務，開機自動把被控端帶進使用中的桌面工作階段。只在勾選時執行。
+Filename: "{app}\service\RemoteAssistAgentService.exe"; Parameters: "--install"; Flags: runhidden; Tasks: unattendedservice
 ; 以原本登入的使用者（一般權限）開啟，不用系統管理員身分執行被控端。
 Filename: "{app}\RemoteAssistAgent.exe"; Description: "安裝完成後開啟遠端協助被控端"; Flags: postinstall nowait skipifsilent runasoriginaluser
 
 [UninstallRun]
+; 先移除系統服務（沒裝過也沒關係，--uninstall 會安靜結束），再關掉被控端程式。
+Filename: "{app}\service\RemoteAssistAgentService.exe"; Parameters: "--uninstall"; Flags: runhidden; RunOnceId: "RemoveService"
+Filename: "{sys}\taskkill.exe"; Parameters: "/f /im RemoteAssistAgentService.exe"; Flags: runhidden; RunOnceId: "StopService"
 Filename: "{sys}\taskkill.exe"; Parameters: "/f /im RemoteAssistAgent.exe"; Flags: runhidden; RunOnceId: "StopAgent"
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=PcMaintRemoteAssist-TCP"; Flags: runhidden; RunOnceId: "RemoveTcpRule"
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=PcMaintRemoteAssist-UDP"; Flags: runhidden; RunOnceId: "RemoveUdpRule"

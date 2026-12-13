@@ -26,6 +26,12 @@ if (Test-Path $publish) { Remove-Item $publish -Recurse -Force }
 dotnet publish $project -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:DebugType=embedded -o $publish --nologo
 if ($LASTEXITCODE) { throw '發佈失敗（被控端）' }
 
+# 無人值守系統服務主機，發佈到 service\ 子資料夾（避免和被控端的原生檔混在一起）。
+$svcProject = Join-Path $root 'src\PcMaintenance.Remote.AgentSvc\PcMaintenance.Remote.AgentSvc.csproj'
+$svcPublish = Join-Path $publish 'service'
+dotnet publish $svcProject -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:DebugType=embedded -o $svcPublish --nologo
+if ($LASTEXITCODE) { throw '發佈失敗（被控端服務）' }
+
 & $Iscc "/DPublishDir=$publish" "/DAppVersion=$version" "/O$dist" (Join-Path $PSScriptRoot 'remote-agent.iss')
 if ($LASTEXITCODE) { throw '安裝檔編譯失敗（被控端）' }
 

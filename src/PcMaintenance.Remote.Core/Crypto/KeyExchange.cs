@@ -49,13 +49,16 @@ public sealed class KeyExchange : IDisposable
             byte[] i2r = Expand(shared, salt, Label + " i2r", 32);
             byte[] r2i = Expand(shared, salt, Label + " r2i", 32);
             byte[] sas = Expand(shared, salt, Label + " sas", 4);
+            // 通道綁定值：兩端由同一把共享秘密導出的同一個值（和發起方無關），
+            // 用來讓控制端身分簽章綁到這條連線。中間人對兩端的 shared 不同，導出的綁定值也不同，簽章驗不過。
+            byte[] bind = Expand(shared, salt, Label + " bind", 32);
 
             // i2r、r2i 一把當送出、一把當接收，兩把都會用到，不清除。
             byte[] sendKey = isInitiator ? i2r : r2i;
             byte[] recvKey = isInitiator ? r2i : i2r;
 
             uint code = BitConverter.ToUInt32(sas) % 1_000_000;
-            return new SessionKeys(sendKey, recvKey, code.ToString("D6"));
+            return new SessionKeys(sendKey, recvKey, code.ToString("D6"), bind);
         }
         finally
         {

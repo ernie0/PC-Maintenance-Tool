@@ -15,15 +15,19 @@ public sealed class SecureSession : ISecureLink
     private readonly SecureChannel _channel;
     private readonly SemaphoreSlim _sendLock = new(1, 1);
 
-    private SecureSession(FramedConnection conn, SecureChannel channel, string verificationCode)
+    private SecureSession(FramedConnection conn, SecureChannel channel, string verificationCode, byte[] channelBinding)
     {
         _conn = conn;
         _channel = channel;
         VerificationCode = verificationCode;
+        ChannelBinding = channelBinding;
     }
 
     /// <summary>兩端各自顯示、由使用者口頭核對的六位數驗證碼（擋中間人）。</summary>
     public string VerificationCode { get; }
+
+    /// <summary>這條連線的綁定值（32 byte，兩端相同）。</summary>
+    public byte[] ChannelBinding { get; }
 
     public static async Task<SecureSession> HandshakeAsync(Stream stream, bool isInitiator, CancellationToken ct = default)
     {
@@ -36,7 +40,7 @@ public sealed class SecureSession : ISecureLink
             ?? throw new TransportException("交握時對方未送出公鑰就關閉連線");
 
         SessionKeys keys = exchange.DeriveKeys(peerKey, isInitiator);
-        return new SecureSession(conn, keys.CreateChannel(), keys.VerificationCode);
+        return new SecureSession(conn, keys.CreateChannel(), keys.VerificationCode, keys.ChannelBinding);
     }
 
     public async Task SendAsync(FrameType type, ReadOnlyMemory<byte> payload, CancellationToken ct = default)

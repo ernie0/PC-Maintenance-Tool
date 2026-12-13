@@ -16,6 +16,15 @@ public sealed record DirectAuthRequest
 
     /// <summary>上次驗證通過時被控端發的重連票：斷線後短時間內自動重連，免密碼、免再按允許。</summary>
     public string? ResumeTicket { get; init; }
+
+    /// <summary>無人值守連線時，被控電腦設定的固定密碼（在加密通道內傳送）。沒用無人值守時為 null。</summary>
+    public string? UnattendedPassword { get; init; }
+
+    /// <summary>控制端長期身分公鑰（SubjectPublicKeyInfo）。無人值守靠它比對被控端的已配對清單。</summary>
+    public byte[]? ControllerPublicKey { get; init; }
+
+    /// <summary>用身分私鑰對這條連線的通道綁定值簽出的簽章，證明真的握有該身分（擋側錄公鑰重放）。</summary>
+    public byte[]? ControllerSignature { get; init; }
 }
 
 public static class DirectAuthStatus
@@ -39,6 +48,15 @@ public sealed record DirectAuthDecision
     public required bool Accept { get; init; }
     public string? Reason { get; init; }
     public string? ResumeTicket { get; init; }
+
+    /// <summary>這是一條無人值守連線（沒有人按允許）。只在被控端本地使用，不送回控制端。</summary>
+    public bool Unattended { get; init; }
+
+    /// <summary>被控端要不要顯示「正在被遠端」提示（員工電腦顯示、無人工地電腦不顯示）。本地用。</summary>
+    public bool ShowIndicator { get; init; }
+
+    /// <summary>連入的控制端在配對清單裡的名稱，顯示在提示上。本地用。</summary>
+    public string? ControllerLabel { get; init; }
 
     public static DirectAuthDecision Accepted(string? resumeTicket) => new() { Accept = true, ResumeTicket = resumeTicket };
     public static DirectAuthDecision Rejected(string reason) => new() { Accept = false, Reason = reason };

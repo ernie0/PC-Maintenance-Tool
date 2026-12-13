@@ -22,6 +22,7 @@ public sealed class ConnectionGate
     public static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(1);
 
     private readonly Func<ConsentRequest, CancellationToken, Task<bool>> _askConsent;
+    private readonly IUnattendedAuthority? _unattended;
     private readonly TimeProvider _time;
     private readonly object _lock = new();
     private int _failedAttempts;
@@ -29,9 +30,11 @@ public sealed class ConnectionGate
     private string? _ticket;
     private DateTimeOffset _ticketValidUntil = DateTimeOffset.MinValue;
 
-    public ConnectionGate(Func<ConsentRequest, CancellationToken, Task<bool>> askConsent, TimeProvider? time = null)
+    public ConnectionGate(Func<ConsentRequest, CancellationToken, Task<bool>> askConsent,
+        TimeProvider? time = null, IUnattendedAuthority? unattended = null)
     {
         _askConsent = askConsent;
+        _unattended = unattended;
         _time = time ?? TimeProvider.System;
         Password = NewPassword();
     }
@@ -77,7 +80,7 @@ public sealed class ConnectionGate
     }
 
     public async Task<DirectAuthDecision> DecideAsync(DirectAuthRequest request, string verificationCode, string remoteAddress,
-        Func<Task> notifyWaiting, CancellationToken ct)
+        Func<Task> notifyWaiting, CancellationToken ct, byte[]? channelBinding = null)
     {
         DateTimeOffset now = _time.GetUtcNow();
         string? notice = null;
@@ -98,6 +101,10 @@ public sealed class ConnectionGate
                 {
                     early = DirectAuthDecision.Rejected("連線已被對方結束或中斷太久，請向對方索取新密碼後重新連線");
                 }
+            }
+            else if (request.UnattendedPassword is not null)
+            {
+                early = DecideUnattendedLocked(request, channelBinding ?? [], now, ref notice);
             }
             else if (now < _lockedUntil)
             {
@@ -159,6 +166,50 @@ public sealed class ConnectionGate
         }
         PasswordChanged?.Invoke();
         return DirectAuthDecision.Accepted(ticket);
+    }
+
+    /// <summary>
+    /// 判斷一條無人值守連線（持有 <see cref="ConnectionGate._lock"/> 時呼叫）。通過就直接發重連票、不用按允許；
+    /// 密碼錯誤比照一次性密碼累計、達上限鎖一分鐘。
+    /// </summary>
+    private DirectAuthDecision DecideUnattendedLocked(DirectAuthRequest request, byte[] channelBinding,
+        DateTimeOffset now, ref string? notice)
+    {
+        if (_unattended is null || !_unattended.Ready)
+            return DirectAuthDecision.Rejected("這台電腦沒有開啟無人值守連線，請改用代碼和一次性密碼");
+        if (now < _lockedUntil)
+            return DirectAuthDecision.Rejected("密碼輸入錯誤太多次，請等一分鐘再試");
+
+        UnattendedDecision decision = _unattended.Evaluate(request, channelBinding);
+        switch (decision.Result)
+        {
+            case UnattendedResult.Accepted:
+                _failedAttempts = 0;
+                _ticket = NewTicket();
+                _ticketValidUntil = now + ResumeWindow;
+                return DirectAuthDecision.Accepted(_ticket) with
+                {
+                    Unattended = true,
+                    ShowIndicator = decision.ShowIndicator,
+                    ControllerLabel = decision.Label,
+                };
+
+            case UnattendedResult.WrongPassword:
+                if (++_failedAttempts >= MaxFailedAttempts)
+                {
+                    _failedAttempts = 0;
+                    _lockedUntil = now + LockoutDuration;
+                    notice = "有人多次用錯誤的無人值守密碼嘗試連線，已暫停接受連線一分鐘。";
+                }
+                return DirectAuthDecision.Rejected("無人值守密碼錯誤");
+
+            case UnattendedResult.NotPaired:
+                return DirectAuthDecision.Rejected(
+                    "這台電腦還沒有把你的電腦配對為可連線；請在被控電腦上開啟「開放新的控制端配對」後再連一次");
+
+            default: // SignatureInvalid / Disabled
+                return DirectAuthDecision.Rejected("無法確認你的電腦身分，請重新配對這台電腦");
+        }
     }
 
     private static string NewPassword() => RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");

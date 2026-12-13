@@ -18,6 +18,7 @@ public partial class MainWindow : Window
 
     private readonly AgentStartup _startup;
     private readonly string _code = AgentCode.ForThisComputer();
+    private readonly UnattendedStore _unattended = new();
     private readonly ConnectionGate _gate;
     private readonly AgentListener _listener;
     private readonly LanResponder _responder;
@@ -29,12 +30,13 @@ public partial class MainWindow : Window
         InitializeComponent();
         _startup = startup;
 
-        _gate = new ConnectionGate(AskConsentAsync);
+        _gate = new ConnectionGate(AskConsentAsync, unattended: _unattended);
         _gate.PasswordChanged += () => Dispatcher.BeginInvoke(ShowPassword);
         _gate.Notice += message => Dispatcher.BeginInvoke(() => ShowNotice(message));
+        _unattended.Changed += () => Dispatcher.BeginInvoke(ShowUnattendedStatus);
 
         _listener = new AgentListener(new IPEndPoint(startup.Bind, startup.Port), new AgentSessionOptions(), _gate);
-        _listener.SessionStarted += (admin, code) => Dispatcher.BeginInvoke(() => ShowConnected(admin, code));
+        _listener.SessionStarted += info => Dispatcher.BeginInvoke(() => ShowConnected(info));
         _listener.SessionEnded += () => Dispatcher.BeginInvoke(ShowWaiting);
 
         _responder = new LanResponder(Describe, startup.Bind, startup.DiscoveryPort);
@@ -43,7 +45,10 @@ public partial class MainWindow : Window
         FooterText.Text = $"版本 {Version}　關閉這個視窗就會停止遠端協助。";
         ShowPassword();
         ShowAddresses();
+        ShowUnattendedStatus();
         ShowWaiting();
+
+        if (startup.Minimized) WindowState = WindowState.Minimized;
 
         // 網路有變化（例如 VPN 連上、換 Wi-Fi）就重新列出位址。
         NetworkChange.NetworkAddressChanged += OnNetworkAddressChanged;
@@ -150,14 +155,41 @@ public partial class MainWindow : Window
         EndButton.Visibility = Visibility.Collapsed;
     }
 
-    private void ShowConnected(string admin, string verificationCode)
+    private void ShowConnected(AgentSessionStart info)
     {
-        string who = string.IsNullOrWhiteSpace(admin) ? "資訊人員" : $"「{admin}」";
-        string code = verificationCode.Length == 6 ? $"{verificationCode[..3]} {verificationCode[3..]}" : verificationCode;
-        SetStatus("WarningSoftBrush", "WarningLineBrush", "", "WarningTextBrush",
-            $"{who}正在操作這台電腦",
-            $"驗證碼 {code}");
+        string who = string.IsNullOrWhiteSpace(info.Who) ? "資訊人員" : $"「{info.Who}」";
+        string code = info.VerificationCode.Length == 6 ? $"{info.VerificationCode[..3]} {info.VerificationCode[3..]}" : info.VerificationCode;
+        string title = info.Unattended ? $"{who}正在遠端操作這台電腦（無人值守）" : $"{who}正在操作這台電腦";
+        SetStatus("WarningSoftBrush", "WarningLineBrush", "", "WarningTextBrush", title, $"驗證碼 {code}");
         EndButton.Visibility = Visibility.Visible;
+
+        // 員工電腦：被連時把視窗叫到前面，讓現場的人看得到正在被遠端；無人工地電腦不打擾。
+        if (info.ShowIndicator)
+        {
+            if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+            Activate();
+        }
+    }
+
+    private void ShowUnattendedStatus()
+    {
+        UnattendedConfig config = _unattended.Current;
+        if (!config.Ready)
+        {
+            UnattendedStatus.Text = "未開啟。開啟後，已配對的電腦不用你按允許也能連入。";
+            return;
+        }
+
+        string kind = config.ComputerKind == ComputerKind.Unmanned ? "無人工地電腦（不顯示提示）" : "員工電腦（被連時顯示提示）";
+        string pairing = config.AllowNewPairing ? "；開放配對中" : "";
+        UnattendedStatus.Text = $"已開啟・{kind}・已配對 {config.Paired.Count} 台{pairing}";
+    }
+
+    private void OnUnattendedSettingsClick(object sender, RoutedEventArgs e)
+    {
+        var window = new UnattendedWindow(_unattended) { Owner = this };
+        window.ShowDialog();
+        ShowUnattendedStatus();
     }
 
     private void ShowError(string detail)

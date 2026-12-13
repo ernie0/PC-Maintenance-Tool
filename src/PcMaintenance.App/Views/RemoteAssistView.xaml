@@ -51,6 +51,24 @@
                               Visibility="{Binding HasLanAgents, Converter={StaticResource BoolToVisibility}}" />
                 </Grid>
 
+                <!-- 無人值守連線 -->
+                <CheckBox Content="無人值守：對方不在電腦前（用固定密碼連，不需要對方按允許）"
+                          IsChecked="{Binding UnattendedMode}" Margin="0,12,0,0"
+                          Foreground="{StaticResource SubtleTextBrush}" />
+                <StackPanel Visibility="{Binding UnattendedMode, Converter={StaticResource BoolToVisibility}}">
+                    <Grid Margin="0,10,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="固定密碼" VerticalAlignment="Center" Style="{StaticResource SubtleText}" Margin="0,0,8,0" />
+                        <TextBox Grid.Column="1" Text="{Binding UnattendedPassword, UpdateSourceTrigger=PropertyChanged}"
+                                 VerticalContentAlignment="Center" AutomationProperties.Name="固定密碼" />
+                    </Grid>
+                    <TextBlock Style="{StaticResource SubtleText}" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"
+                               Text="需要對方電腦先在被控端的「無人值守設定」開啟、設定同一組固定密碼，並在第一次連線時開放配對。之後輸入代碼與固定密碼按「連線」即可，不需要對方在場操作。" />
+                </StackPanel>
+
                 <CheckBox Content="進階：直接填 IP、經伺服器連線" IsChecked="{Binding ShowAdvanced}" Margin="0,12,0,0"
                           Foreground="{StaticResource SubtleTextBrush}" />
 

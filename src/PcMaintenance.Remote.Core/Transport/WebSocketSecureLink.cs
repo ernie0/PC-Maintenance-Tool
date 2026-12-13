@@ -20,9 +20,13 @@ public sealed class WebSocketSecureLink : ISecureLink
         _ws = ws;
         _channel = keys.CreateChannel();
         VerificationCode = keys.VerificationCode;
+        ChannelBinding = keys.ChannelBinding;
     }
 
     public string VerificationCode { get; }
+
+    /// <summary>這條連線的綁定值（32 byte，兩端相同）。</summary>
+    public byte[] ChannelBinding { get; }
 
     public async Task SendAsync(FrameType type, ReadOnlyMemory<byte> payload, CancellationToken ct = default)
     {

@@ -70,7 +70,8 @@ public sealed class ViewerClient : IDisposable
     /// 區網直連被控端並持續接收，直到連線關閉或取消。交握後先送連線驗證（密碼或重連票），
     /// 被控端拒絕時丟 <see cref="SessionRejectedException"/>。
     /// </summary>
-    public async Task RunAsync(string host, int port, CancellationToken ct, DirectAuthRequest? auth = null)
+    public async Task RunAsync(string host, int port, CancellationToken ct, DirectAuthRequest? auth = null,
+        ControllerIdentity? identity = null)
     {
         using var tcp = new TcpClient();
         await tcp.ConnectAsync(host, port, ct).ConfigureAwait(false);
@@ -79,10 +80,19 @@ public sealed class ViewerClient : IDisposable
         using var link = await SecureSession.HandshakeAsync(tcp.GetStream(), isInitiator: true, ct).ConfigureAwait(false);
         VerificationCodeReady?.Invoke(link.VerificationCode); // 等對方按允許時就要能核對
 
+        // 無人值守：交握完成才拿得到通道綁定值，這時才用身分私鑰簽，附在驗證要求上。
+        DirectAuthRequest request = auth ?? new DirectAuthRequest();
+        if (identity is not null)
+            request = request with
+            {
+                ControllerPublicKey = identity.PublicKey,
+                ControllerSignature = identity.SignChannel(link.ChannelBinding),
+            };
+
         DirectAuthOutcome outcome;
         try
         {
-            outcome = await DirectAuth.AuthenticateAsync(link, auth ?? new DirectAuthRequest(),
+            outcome = await DirectAuth.AuthenticateAsync(link, request,
                 () => AwaitingConsent?.Invoke(), ct).ConfigureAwait(false);
         }
         catch (DirectAuthRejectedException ex) { throw new SessionRejectedException(ex.Message); }
