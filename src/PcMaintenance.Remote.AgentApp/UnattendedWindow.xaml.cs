@@ -43,9 +43,28 @@ public partial class UnattendedWindow : Window
                     Tag = p.Fingerprint,
                 });
             }
+
+            RecentList.Items.Clear();
+            foreach (var entry in _store.RecentConnections(20))
+            {
+                string who = string.IsNullOrWhiteSpace(entry.Label) ? "（未知的電腦）" : entry.Label;
+                RecentList.Items.Add($"{entry.Utc.ToLocalTime():yyyy/MM/dd HH:mm}　{who}　{ResultText(entry)}");
+            }
+            if (RecentList.Items.Count == 0)
+                RecentList.Items.Add("（還沒有無人值守連線紀錄）");
         }
         finally { _loading = false; }
     }
+
+    /// <summary>把判定結果轉成給人看的中文（和 <see cref="UnattendedResult"/> 名稱對應）。</summary>
+    private static string ResultText(UnattendedAuditEntry entry) => entry.Result switch
+    {
+        nameof(UnattendedResult.Accepted) => entry.NewlyPaired ? "已連入（首次配對）" : "已連入",
+        nameof(UnattendedResult.WrongPassword) => "密碼錯誤，已拒絕",
+        nameof(UnattendedResult.NotPaired) => "未配對，已拒絕",
+        nameof(UnattendedResult.SignatureInvalid) => "身分驗證失敗，已拒絕",
+        _ => entry.Result,
+    };
 
     /// <summary>執行一個會寫檔的設定變更；寫不進去（多半是沒有系統管理員）時顯示提示並復原畫面。</summary>
     private void Apply(Action change)

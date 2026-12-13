@@ -56,13 +56,15 @@ public sealed class UnattendedStore : IUnattendedAuthority
 
     private readonly string _path;
     private readonly TimeProvider _time;
+    private readonly IUnattendedAudit _audit;
     private readonly object _lock = new();
     private UnattendedConfig _config;
 
-    public UnattendedStore(string? path = null, TimeProvider? time = null)
+    public UnattendedStore(string? path = null, TimeProvider? time = null, IUnattendedAudit? audit = null)
     {
         _path = path ?? DefaultPath;
         _time = time ?? TimeProvider.System;
+        _audit = audit ?? new UnattendedAudit(DefaultAuditPath(_path));
         _config = Load(_path);
     }
 
@@ -88,44 +90,84 @@ public sealed class UnattendedStore : IUnattendedAuthority
         lock (_lock)
         {
             UnattendedConfig config = _config;
+            // 沒開無人值守就沒什麼好記的，直接回。
             if (!config.Ready) return new UnattendedDecision(UnattendedResult.Disabled);
 
-            byte[]? pub = request.ControllerPublicKey;
-            byte[]? sig = request.ControllerSignature;
-            if (pub is null || pub.Length == 0 || sig is null || sig.Length == 0)
-                return new UnattendedDecision(UnattendedResult.SignatureInvalid);
-            if (!SessionBinding.VerifyChannel(pub, channelBinding, sig))
-                return new UnattendedDecision(UnattendedResult.SignatureInvalid);
-
-            // 密碼先驗：沒有密碼的人連配對狀態都不該問出來。
-            if (!UnattendedCredential.Verify(request.UnattendedPassword, config.PasswordHash))
-                return new UnattendedDecision(UnattendedResult.WrongPassword);
-
-            string fingerprint = SessionBinding.Fingerprint(pub);
-            bool showIndicator = config.ComputerKind == ComputerKind.Employee;
             DateTimeOffset now = _time.GetUtcNow();
-            PairedController? existing = config.Paired.FirstOrDefault(p => SameFingerprint(p.Fingerprint, fingerprint));
+            UnattendedDecision decision = EvaluateLocked(config, request, channelBinding, now,
+                out string fingerprint, out string label);
 
-            if (existing is not null)
+            // 開了無人值守之後，每一次連線嘗試（含被拒）都留本機當責紀錄。
+            _audit.Record(new UnattendedAuditEntry
             {
-                var updated = config.Paired
-                    .Select(p => SameFingerprint(p.Fingerprint, fingerprint) ? p with { LastSeen = now } : p)
-                    .ToList();
-                SaveLocked(config with { Paired = updated });
-                return new UnattendedDecision(UnattendedResult.Accepted, NewlyPaired: false, existing.Label, showIndicator);
-            }
-
-            if (!config.AllowNewPairing)
-                return new UnattendedDecision(UnattendedResult.NotPaired);
-
-            string label = string.IsNullOrWhiteSpace(request.AdminName) ? "（未命名的控制端）" : request.AdminName.Trim();
-            var paired = new List<PairedController>(config.Paired)
-            {
-                new() { Fingerprint = fingerprint, Label = label, PairedAt = now, LastSeen = now },
-            };
-            SaveLocked(config with { Paired = paired });
-            return new UnattendedDecision(UnattendedResult.Accepted, NewlyPaired: true, label, showIndicator);
+                Utc = now,
+                Result = decision.Result.ToString(),
+                Label = label,
+                Fingerprint = fingerprint,
+                NewlyPaired = decision.NewlyPaired,
+            });
+            return decision;
         }
+    }
+
+    /// <summary>實際判定（持有 <c>_lock</c> 時呼叫）；同時回報記錄用的指紋與名稱。</summary>
+    private UnattendedDecision EvaluateLocked(UnattendedConfig config, DirectAuthRequest request, byte[] channelBinding,
+        DateTimeOffset now, out string fingerprint, out string label)
+    {
+        fingerprint = "";
+        label = "";
+
+        byte[]? pub = request.ControllerPublicKey;
+        byte[]? sig = request.ControllerSignature;
+        if (pub is null || pub.Length == 0 || sig is null || sig.Length == 0)
+            return new UnattendedDecision(UnattendedResult.SignatureInvalid);
+        if (!SessionBinding.VerifyChannel(pub, channelBinding, sig))
+            return new UnattendedDecision(UnattendedResult.SignatureInvalid);
+
+        // 簽章驗過後公鑰可信，先算出指紋與送來的名稱供記錄（連被拒也看得出是誰試的）。
+        // out 參數不能在下面的 lambda 內捕捉，用區域變數 fp。
+        string fp = SessionBinding.Fingerprint(pub);
+        fingerprint = fp;
+        label = string.IsNullOrWhiteSpace(request.AdminName) ? "" : request.AdminName.Trim();
+
+        // 密碼先驗：沒有密碼的人連配對狀態都不該問出來。
+        if (!UnattendedCredential.Verify(request.UnattendedPassword, config.PasswordHash))
+            return new UnattendedDecision(UnattendedResult.WrongPassword);
+
+        bool showIndicator = config.ComputerKind == ComputerKind.Employee;
+        PairedController? existing = config.Paired.FirstOrDefault(p => SameFingerprint(p.Fingerprint, fp));
+
+        if (existing is not null)
+        {
+            var updated = config.Paired
+                .Select(p => SameFingerprint(p.Fingerprint, fp) ? p with { LastSeen = now } : p)
+                .ToList();
+            SaveLocked(config with { Paired = updated });
+            label = existing.Label;
+            return new UnattendedDecision(UnattendedResult.Accepted, NewlyPaired: false, existing.Label, showIndicator);
+        }
+
+        if (!config.AllowNewPairing)
+            return new UnattendedDecision(UnattendedResult.NotPaired);
+
+        label = string.IsNullOrWhiteSpace(request.AdminName) ? "（未命名的控制端）" : request.AdminName.Trim();
+        var paired = new List<PairedController>(config.Paired)
+        {
+            new() { Fingerprint = fingerprint, Label = label, PairedAt = now, LastSeen = now },
+        };
+        SaveLocked(config with { Paired = paired });
+        return new UnattendedDecision(UnattendedResult.Accepted, NewlyPaired: true, label, showIndicator);
+    }
+
+    /// <summary>讀回最近的無人值守連線紀錄（最新在前），供被控端設定視窗顯示當責資訊。</summary>
+    public IReadOnlyList<UnattendedAuditEntry> RecentConnections(int max) => _audit.Recent(max);
+
+    /// <summary>當責紀錄預設和設定檔放同一層、以設定檔名衍生（unattended.json → unattended-access.log）。</summary>
+    private static string DefaultAuditPath(string configPath)
+    {
+        string full = Path.GetFullPath(configPath);
+        string dir = Path.GetDirectoryName(full) ?? ".";
+        return Path.Combine(dir, Path.GetFileNameWithoutExtension(full) + "-access.log");
     }
 
     /// <summary>設定固定密碼（存雜湊）。空字串代表清除密碼。需要能寫入設定檔。</summary>

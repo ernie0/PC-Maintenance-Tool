@@ -9,10 +9,14 @@ public sealed class UnattendedStoreTests : IDisposable
 {
     private readonly string _path = Path.Combine(Path.GetTempPath(), "pcm-unattended-" + Guid.NewGuid().ToString("N") + ".json");
 
+    private string AuditPath => Path.Combine(Path.GetDirectoryName(_path)!,
+        Path.GetFileNameWithoutExtension(_path) + "-access.log");
+
     public void Dispose()
     {
         try { File.Delete(_path); } catch { }
         try { File.Delete(_path + ".tmp"); } catch { }
+        try { File.Delete(AuditPath); } catch { }
     }
 
     private UnattendedStore NewStore() => new(_path);
@@ -183,5 +187,85 @@ public sealed class UnattendedStoreTests : IDisposable
         Assert.True(store.Ready);
         store.SetPassword("");
         Assert.False(store.Ready);
+    }
+
+    [Fact]
+    public void Accepted_connection_is_recorded_for_accountability()
+    {
+        var store = NewStore();
+        store.SetEnabled(true);
+        store.SetPassword("工地-A1");
+        store.SetAllowNewPairing(true);
+        using var id = ControllerIdentity.Create();
+        store.Evaluate(Request(id, "資訊人員甲", "工地-A1"), Binding);
+
+        var entry = Assert.Single(store.RecentConnections(10));
+        Assert.Equal(nameof(UnattendedResult.Accepted), entry.Result);
+        Assert.True(entry.NewlyPaired);
+        Assert.Equal("資訊人員甲", entry.Label);
+        Assert.Equal(id.Fingerprint, entry.Fingerprint);
+    }
+
+    [Fact]
+    public void Wrong_password_attempt_is_recorded_with_who_tried()
+    {
+        var store = NewStore();
+        store.SetEnabled(true);
+        store.SetPassword("工地-A1");
+        store.SetAllowNewPairing(true);
+        using var id = ControllerIdentity.Create();
+        store.Evaluate(Request(id, "資訊人員甲", "錯的"), Binding);
+
+        var entry = Assert.Single(store.RecentConnections(10));
+        Assert.Equal(nameof(UnattendedResult.WrongPassword), entry.Result);
+        Assert.False(entry.NewlyPaired);
+        // 簽章驗過才算密碼，所以記得到是誰在試
+        Assert.Equal("資訊人員甲", entry.Label);
+        Assert.Equal(id.Fingerprint, entry.Fingerprint);
+    }
+
+    [Fact]
+    public void Recent_connections_are_newest_first_and_bounded()
+    {
+        var store = NewStore();
+        store.SetEnabled(true);
+        store.SetPassword("工地-A1");
+        store.SetAllowNewPairing(true);
+        using var id = ControllerIdentity.Create();
+
+        store.Evaluate(Request(id, "甲", "錯的"), Binding);      // WrongPassword
+        store.Evaluate(Request(id, "甲", "工地-A1"), Binding);   // Accepted（首次配對）
+        store.Evaluate(Request(id, "甲", "工地-A1"), Binding);   // Accepted（已配對）
+
+        var recent = store.RecentConnections(2);
+        Assert.Equal(2, recent.Count);                          // 受 max 限制
+        Assert.All(recent, e => Assert.Equal(nameof(UnattendedResult.Accepted), e.Result)); // 最新兩筆
+    }
+
+    [Fact]
+    public void Disabled_attempts_are_not_recorded()
+    {
+        var store = NewStore(); // 沒開無人值守
+        using var id = ControllerIdentity.Create();
+        store.Evaluate(Request(id, "甲", "pw"), Binding);
+
+        Assert.Empty(store.RecentConnections(10));
+        Assert.False(File.Exists(AuditPath)); // 連檔都不該建
+    }
+
+    [Fact]
+    public void Audit_entries_survive_a_reload()
+    {
+        var store = NewStore();
+        store.SetEnabled(true);
+        store.SetPassword("工地-A1");
+        store.SetAllowNewPairing(true);
+        using var id = ControllerIdentity.Create();
+        store.Evaluate(Request(id, "資訊人員甲", "工地-A1"), Binding);
+
+        var reloaded = NewStore();
+        var entry = Assert.Single(reloaded.RecentConnections(10));
+        Assert.Equal(nameof(UnattendedResult.Accepted), entry.Result);
+        Assert.Equal("資訊人員甲", entry.Label);
     }
 }
