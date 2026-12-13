@@ -66,10 +66,15 @@ public sealed class UnattendedStore : IUnattendedAuthority
         _config = Load(_path);
     }
 
-    /// <summary>整台電腦共用的設定檔位置（ProgramData）。服務與使用者工作階段讀同一份。</summary>
-    public static string DefaultPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
-        "PcMaintenance", "RemoteAgent", "unattended.json");
+    /// <summary>
+    /// 整台電腦共用的設定檔位置（ProgramData）。服務與使用者工作階段讀同一份。
+    /// 可用環境變數 PCM_UNATTENDED_CONFIG 覆寫（測試或特殊部署用）。
+    /// </summary>
+    public static string DefaultPath =>
+        Environment.GetEnvironmentVariable("PCM_UNATTENDED_CONFIG") is { Length: > 0 } custom
+            ? custom
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+                "PcMaintenance", "RemoteAgent", "unattended.json");
 
     /// <summary>設定有變動（本程序內的變更）時觸發，供 UI 更新顯示。</summary>
     public event Action? Changed;

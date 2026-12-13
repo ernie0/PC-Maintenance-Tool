@@ -4,6 +4,7 @@
     <Project Path="src/PcMaintenance.Core/PcMaintenance.Core.csproj" />
     <Project Path="src/PcMaintenance.Remote.Agent/PcMaintenance.Remote.Agent.csproj" />
     <Project Path="src/PcMaintenance.Remote.AgentApp/PcMaintenance.Remote.AgentApp.csproj" />
+    <Project Path="src/PcMaintenance.Remote.AgentSvc/PcMaintenance.Remote.AgentSvc.csproj" />
     <Project Path="src/PcMaintenance.Remote.Core/PcMaintenance.Remote.Core.csproj" />
     <Project Path="src/PcMaintenance.Remote.Viewer/PcMaintenance.Remote.Viewer.csproj" />
   </Folder>

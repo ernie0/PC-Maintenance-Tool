@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- 遠端協助 被控端系統服務（session 0 / LocalSystem）。
+       開機就在背景，確保使用中的桌面工作階段裡有一個被控端在跑，登入／切換使用者後自動接續。
+       無人值守連線用；由被控端安裝程式選擇性安裝，不隨主程式派送。 -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <IsPackable>false</IsPackable>
+    <AssemblyName>RemoteAssistAgentService</AssemblyName>
+    <UseWindowsForms>false</UseWindowsForms>
+    <UseWPF>false</UseWPF>
+    <Product>電腦維護工具</Product>
+    <AssemblyTitle>遠端協助 被控端服務</AssemblyTitle>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.ServiceProcess.ServiceController" Version="10.0.0" />
+  </ItemGroup>
+
+</Project>
