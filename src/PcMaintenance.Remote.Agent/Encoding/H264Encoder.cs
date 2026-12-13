@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Runtime.InteropServices;
 using SharpGen.Runtime;
 using Vortice.MediaFoundation;
 
@@ -21,12 +22,30 @@ public sealed unsafe class H264Encoder : IDisposable
     private readonly BlockingCollection<(byte[] data, long ts)> _input = new(boundedCapacity: 8);
     private readonly BlockingCollection<IMFMediaEvent> _events = new();
     private volatile bool _faulted;
+    private IntPtr _codecApi;
+    private volatile int _pendingBitrateKbps;
+    private volatile bool _keyframeRequested;
+
+    /// <summary>
+    /// 關鍵影格間隔（秒）。畫面走 TCP 不會掉，不需要靠定期關鍵影格復原；編碼器預設每秒一張，
+    /// 捲動網頁時一張就有 150～400 KB，慢網路上每來一張就塞車一次。拉長到 60 秒，換螢幕或編碼器重建時本來就會從關鍵影格開始。
+    /// </summary>
+    public const int KeyframeIntervalSeconds = 60;
 
     public H264Encoder(int width, int height, int fps, int bitrateKbps)
     {
         if ((width & 1) != 0 || (height & 1) != 0) throw new ArgumentException("寬與高必須是偶數");
         _width = width; _height = height; _fps = fps; _bitrateKbps = bitrateKbps;
     }
+
+    /// <summary>還沒送進編碼器的畫面張數（呼叫端用來判斷是否塞車）。</summary>
+    public int PendingInput => _input.Count;
+
+    /// <summary>編碼中途改位元率；在下一張畫面送進編碼器前套用。編碼器不支援時不會有作用。</summary>
+    public void SetBitrate(int kbps) => _pendingBitrateKbps = kbps;
+
+    /// <summary>下一張畫面編成關鍵影格。</summary>
+    public void RequestKeyframe() => _keyframeRequested = true;
 
     public event Action<EncodedFrame>? FrameEncoded;
     public string EncoderName { get; private set; } = "";
@@ -47,6 +66,7 @@ public sealed unsafe class H264Encoder : IDisposable
         var chosen = Enumerate().ElementAt(which.Value);
         (EncoderName, IsHardware) = (chosen.Name, chosen.Hardware);
         _mft = CreateConfigured(chosen.Activate, chosen.Hardware, out _isAsync);
+        _codecApi = CodecApi.Query(_mft.NativePointer);
         if (_isAsync)
         {
             var gen = _mft.QueryInterface<IMFMediaEventGenerator>();
@@ -188,6 +208,12 @@ public sealed unsafe class H264Encoder : IDisposable
         isAsync = hardware;
         if (hardware) mft.Attributes.Set(Mf.AsyncUnlock, 1u).CheckError();
         try { mft.Attributes.Set(Mf.LowLatency, 1u); } catch { }
+        var api = CodecApi.Query(mft.NativePointer);
+        if (api != IntPtr.Zero)
+        {
+            CodecApi.SetUInt(api, CodecApi.GopSize, (uint)(_fps * KeyframeIntervalSeconds));
+            Marshal.Release(api);
+        }
 
         var outType = MediaFactory.MFCreateMediaType();
         outType.Set(Mf.MajorType, Mf.Video);
@@ -257,7 +283,10 @@ public sealed unsafe class H264Encoder : IDisposable
                 if (type == Mf.NeedInput)
                 {
                     if (TryTakeInput(out var frame))
+                    {
+                        ApplyPendingControls();
                         FeedFrame(_mft!, frame.data, frame.ts);
+                    }
                     else if (!drainSent)
                     {
                         _mft!.ProcessMessage((TMessageType)Mf.MsgDrain, 0);
@@ -280,11 +309,24 @@ public sealed unsafe class H264Encoder : IDisposable
     {
         foreach (var (data, ts) in _input.GetConsumingEnumerable())
         {
+            ApplyPendingControls();
             FeedFrame(_mft!, data, ts);
             EmitIfAny(DrainOne(_mft!));
         }
         _mft!.ProcessMessage((TMessageType)Mf.MsgDrain, 0);
         while (EmitIfAny(DrainOne(_mft!))) { }
+    }
+
+    // 在編碼執行緒上、下一張送進去之前套用，不和 ProcessInput 同時呼叫編碼器。
+    private void ApplyPendingControls()
+    {
+        int kbps = Interlocked.Exchange(ref _pendingBitrateKbps, 0);
+        if (kbps > 0) CodecApi.SetUInt(_codecApi, CodecApi.MeanBitRate, (uint)kbps * 1000);
+        if (_keyframeRequested)
+        {
+            _keyframeRequested = false;
+            CodecApi.SetUInt(_codecApi, CodecApi.ForceKeyFrame, 1);
+        }
     }
 
     private bool TryTakeInput(out (byte[] data, long ts) frame)
@@ -365,6 +407,7 @@ public sealed unsafe class H264Encoder : IDisposable
     {
         Stop();
         try { _mft?.ProcessMessage((TMessageType)Mf.MsgEndStreaming, 0); } catch { }
+        if (_codecApi != IntPtr.Zero) { Marshal.Release(_codecApi); _codecApi = IntPtr.Zero; }
         _mft?.Dispose();
         _input.Dispose();
         _events.Dispose();

@@ -60,7 +60,7 @@ public sealed class AgentListener
             while (!ct.IsCancellationRequested)
             {
                 using TcpClient client = await listener.AcceptTcpClientAsync(ct).ConfigureAwait(false);
-                client.NoDelay = true;
+                TcpKeepAlive.Apply(client.Client);
                 try
                 {
                     await ServeAsync(client, ct).ConfigureAwait(false);

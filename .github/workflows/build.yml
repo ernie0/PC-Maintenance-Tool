@@ -32,7 +32,7 @@ jobs:
       - name: 遠端協助單元測試
         run: |
           dotnet test tests/PcMaintenance.Remote.Core.Tests -c Release --no-build --nologo --logger "trx;LogFileName=remote-core.trx" --results-directory TestResults
-          dotnet test tests/PcMaintenance.Remote.Agent.Tests -c Release --no-build --nologo --filter "FullyQualifiedName~ConnectionGateTests|FullyQualifiedName~LocalAddressesTests" --logger "trx;LogFileName=remote-agent.trx" --results-directory TestResults
+          dotnet test tests/PcMaintenance.Remote.Agent.Tests -c Release --no-build --nologo --filter "FullyQualifiedName~ConnectionGateTests|FullyQualifiedName~LocalAddressesTests|FullyQualifiedName~VideoFlowTests" --logger "trx;LogFileName=remote-agent.trx" --results-directory TestResults
 
       - name: 上傳測試結果
         if: always()

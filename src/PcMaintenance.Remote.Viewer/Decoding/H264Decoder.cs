@@ -21,6 +21,8 @@ public sealed unsafe class H264Decoder : IDisposable
     public H264Decoder()
     {
         _mft = CreateDecoder();
+        // 低延遲模式：解好一張就輸出。沒設的話解碼器會先囤十幾張畫面（等可能的重排序），畫面整整慢半秒以上。
+        try { _mft.Attributes.Set(Mf.LowLatency, 1u); } catch { }
         SetInputType();
         _mft.ProcessMessage((TMessageType)Mf.MsgBeginStreaming, 0);
         _mft.ProcessMessage((TMessageType)Mf.MsgStartOfStream, 0);

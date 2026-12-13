@@ -35,6 +35,14 @@ public sealed class ViewerClient : IDisposable
     private ISecureLink? _link;
     private int _latestMove = -1; // 合流用：打包的 (nx<<16 | ny)，-1 代表沒有待送的滑鼠移動
     private int _displayW, _displayH;
+    private long _videoBytes, _decodedFrames;
+    private volatile bool _statsSeen;
+
+    /// <summary>
+    /// 新版被控端每秒都會送連線品質；收過一次之後，這麼久完全沒收到資料就當作網路已無聲斷掉，結束這條連線交給自動重連。
+    /// 舊版被控端不送，不套用（靠 TCP 保活）。
+    /// </summary>
+    public static readonly TimeSpan SilenceTimeout = TimeSpan.FromSeconds(10);
     private IReadOnlyList<MonitorDescriptor> _monitors = [];
     private int _currentMonitor;
 
@@ -43,6 +51,8 @@ public sealed class ViewerClient : IDisposable
     public event Action<string>? VerificationCodeReady;
     public event Action<IReadOnlyList<MonitorDescriptor>>? MonitorListReceived;
     public event Action<RenderedFrame>? FrameRendered;
+    /// <summary>被控端每秒回報的連線品質（舊版被控端不會送）。</summary>
+    public event Action<StreamStats>? StatsReceived;
     /// <summary>收到被控端送來的剪貼簿文字。</summary>
     public event Action<string>? ClipboardReceived;
     /// <summary>收到被控端傳來的檔案並通過核對，參數為本機存檔路徑。</summary>
@@ -64,7 +74,7 @@ public sealed class ViewerClient : IDisposable
     {
         using var tcp = new TcpClient();
         await tcp.ConnectAsync(host, port, ct).ConfigureAwait(false);
-        tcp.NoDelay = true;
+        TcpKeepAlive.Apply(tcp.Client);
 
         using var link = await SecureSession.HandshakeAsync(tcp.GetStream(), isInitiator: true, ct).ConfigureAwait(false);
         VerificationCodeReady?.Invoke(link.VerificationCode); // 等對方按允許時就要能核對
@@ -89,16 +99,24 @@ public sealed class ViewerClient : IDisposable
     {
         _link = link;
         Volatile.Write(ref _latestMove, -1);
+        SendAck(StreamFeedback.HelloTimestamp); // 告訴被控端：這邊會回報，請照回報控制送出量
         VerificationCodeReady?.Invoke(link.VerificationCode);
         if (firstFrame is { } pending) Handle(pending.Type, pending.Payload);
 
         using var pumpCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var movePump = MovePumpAsync(pumpCts.Token);
+        using var silence = CancellationTokenSource.CreateLinkedTokenSource(ct);
         try
         {
             while (!ct.IsCancellationRequested)
             {
-                var msg = await link.ReceiveAsync(ct).ConfigureAwait(false);
+                if (_statsSeen) silence.CancelAfter(SilenceTimeout); // 每收到一筆就重新計時
+                (FrameType Type, byte[] Payload)? msg;
+                try { msg = await link.ReceiveAsync(silence.Token).ConfigureAwait(false); }
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+                {
+                    throw new TimeoutException($"{SilenceTimeout.TotalSeconds:0} 秒沒有收到對方的資料，網路可能已中斷");
+                }
                 if (msg is null) break;
                 Handle(msg.Value.Type, msg.Value.Payload);
             }
@@ -192,7 +210,14 @@ public sealed class ViewerClient : IDisposable
         {
             case FrameType.Video:
                 if (VideoPayload.TryDecode(payload, out long ts, out _, out var h264))
+                {
+                    Interlocked.Add(ref _videoBytes, payload.Length);
                     _decoder.Decode(h264, ts, OnNv12);
+                    SendAck(ts);
+                }
+                break;
+            case FrameType.StreamStats:
+                if (StreamFeedback.TryDecodeStats(payload, out var stats)) { _statsSeen = true; StatsReceived?.Invoke(stats); }
                 break;
             case FrameType.MonitorList:
                 _monitors = MonitorProtocol.DecodeList(payload);
@@ -211,6 +236,20 @@ public sealed class ViewerClient : IDisposable
                 break;
         }
     }
+
+    // 解完一張就告訴被控端，讓它知道網路上還有多少畫面在排隊（舊版被控端會略過這個框）。
+    private void SendAck(long timestampTicks)
+    {
+        if (_link is not { } link) return;
+        _ = link.SendAsync(FrameType.VideoAck, StreamFeedback.EncodeAck(timestampTicks))
+            .ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+    }
+
+    /// <summary>連線以來收到的畫面資料量（位元組），給畫面算每秒流量。</summary>
+    public long ReceivedVideoBytes => Interlocked.Read(ref _videoBytes);
+
+    /// <summary>連線以來解出的畫面張數。</summary>
+    public long DecodedFrames => Interlocked.Read(ref _decodedFrames);
 
     /// <summary>把本機剪貼簿文字送到被控端。</summary>
     public Task SendClipboardAsync(string text, CancellationToken ct = default) =>
@@ -234,6 +273,7 @@ public sealed class ViewerClient : IDisposable
         int outH = Math.Min(_displayH > 0 ? _displayH : f.CodedHeight, f.CodedHeight);
         byte[] bgra = RentBgra(outW * outH * 4);
         Nv12ToBgra.ConvertInto(f.Nv12, f.CodedHeight, f.StrideY, outW, outH, bgra);
+        Interlocked.Increment(ref _decodedFrames);
         FrameRendered?.Invoke(new RenderedFrame(bgra, outW, outH) { RecycleTo = ReturnBgra });
     }
 

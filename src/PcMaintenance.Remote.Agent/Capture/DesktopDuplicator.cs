@@ -38,7 +38,13 @@ public sealed unsafe class DesktopDuplicator : IDisposable
 
     public DesktopDuplicator(int monitorIndex = 0)
     {
-        Initialize(monitorIndex);
+        try { Initialize(monitorIndex); }
+        catch
+        {
+            // 安全桌面（UAC、鎖定畫面）時 DuplicateOutput 會被拒；已建立的顯示卡物件要放掉，不然重試期間每次漏一份
+            DisposeDeviceObjects();
+            throw;
+        }
     }
 
     /// <summary>列出目前接在桌面上的所有螢幕。</summary>
@@ -277,7 +283,11 @@ public sealed unsafe class DesktopDuplicator : IDisposable
         _output?.Dispose();
         _context?.Dispose();
         _device?.Dispose();
+        _staging = null!;
+        _duplication = null!;
         _output = null!;
+        _context = null!;
+        _device = null!;
     }
 
     public void Dispose() => DisposeDeviceObjects();

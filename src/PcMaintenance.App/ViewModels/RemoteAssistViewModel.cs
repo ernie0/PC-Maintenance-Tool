@@ -188,11 +188,21 @@ public sealed partial class RemoteAssistViewModel : PageViewModel
         _ = ReconnectLoopAsync(run, cts.Token);
     }
 
-    /// <summary>連線並在非使用者主動中斷的斷線時自動重連（約每 2 秒一次），連成功會把重試次數歸零；被拒則不重連。</summary>
+    /// <summary>
+    /// 連上過之後斷線，持續重試多久。被控端在斷線後 2 分鐘內接受重連票（<c>ConnectionGate.ResumeWindow</c>），
+    /// 留一點餘裕給最後一次連線的時間；換 Wi-Fi、VPN 重連、筆電闔上又打開都在這段時間內接得回來。
+    /// </summary>
+    private static readonly TimeSpan ReconnectWindow = TimeSpan.FromSeconds(110);
+
+    /// <summary>
+    /// 連線並在非使用者主動中斷的斷線時自動重連（約每 2 秒一次）；被拒則不重連。
+    /// 連上過的連線斷掉後一直試到 <see cref="ReconnectWindow"/>；從沒連上過（例如 IP 填錯）則試 20 次就停。
+    /// </summary>
     private async Task ReconnectLoopAsync(Func<ViewerClient, Task> run, CancellationToken ct)
     {
         int attempt = 0;
         const int maxAttempts = 20;
+        DateTime? lostAt = null; // 連上過、這次斷線開始的時間
         while (!ct.IsCancellationRequested)
         {
             var client = new ViewerClient();
@@ -213,7 +223,7 @@ public sealed partial class RemoteAssistViewModel : PageViewModel
             Ui(() =>
             {
                 VerificationCode = "";
-                Status = attempt == 0 ? "連線中…" : $"重連中…（{attempt}）";
+                Status = lostAt is not null ? "重新連線中…" : attempt == 0 ? "連線中…" : $"重連中…（{attempt}）";
                 ClientConnected?.Invoke();
             });
 
@@ -230,9 +240,19 @@ public sealed partial class RemoteAssistViewModel : PageViewModel
             }
 
             if (ct.IsCancellationRequested) break;
-            attempt = gotCode ? 0 : attempt + 1;
-            if (attempt >= maxAttempts) { Ui(() => Status = "多次重連失敗，請重新連線"); break; }
-            Ui(() => Status = $"連線中斷，2 秒後重連…（{attempt}）");
+            if (gotCode) { attempt = 0; lostAt = DateTime.UtcNow; } // 這次有連上（交握完成），從現在起算重連時間
+            else attempt++;
+            if (lostAt is { } since)
+            {
+                int waited = (int)(DateTime.UtcNow - since).TotalSeconds;
+                if (DateTime.UtcNow - since > ReconnectWindow) { Ui(() => Status = "對方超過 2 分鐘沒有回應，請向對方索取新密碼後重新連線"); break; }
+                Ui(() => Status = waited < 2 ? "連線中斷，馬上重新連線…" : $"連線中斷，正在重新連線…（已 {waited} 秒，最多等 2 分鐘）");
+            }
+            else
+            {
+                if (attempt >= maxAttempts) { Ui(() => Status = "多次重連失敗，請重新連線"); break; }
+                Ui(() => Status = $"連線中斷，2 秒後重連…（{attempt}）");
+            }
             try { await Task.Delay(2000, ct).ConfigureAwait(false); } catch { break; }
         }
         Ui(() => { IsConnected = false; if (ct.IsCancellationRequested) Status = "已中斷"; });

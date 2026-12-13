@@ -35,4 +35,10 @@ public enum FrameType : byte
 
     /// <summary>區網直連的連線驗證：控制端送密碼或重連票，被控端回等待／通過／拒絕。見 <see cref="DirectAuth"/>。</summary>
     Auth = 11,
+
+    /// <summary>控制端解完一張畫面後回報（控制端 → 被控端），被控端據此估延遲、控制送出量。見 <see cref="StreamFeedback"/>。</summary>
+    VideoAck = 12,
+
+    /// <summary>連線品質：延遲、位元率、是否因網路慢而降畫質（被控端 → 控制端）。見 <see cref="StreamFeedback"/>。</summary>
+    StreamStats = 13,
 }
