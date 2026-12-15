@@ -448,17 +448,18 @@ public partial class RemoteScreenWindow : Window
         Screen.Focus();
     }
 
+    /// <summary>檔案直接排入；資料夾在輪到時先壓成 zip 再傳。磁碟根目錄不傳。</summary>
     private void EnqueueFiles(IEnumerable<string> paths)
     {
         bool skippedFolder = false;
         foreach (var path in paths)
         {
-            if (File.Exists(path)) _sendQueue.Enqueue(path);
+            if (File.Exists(path) || FolderPackage.CanPackage(path)) _sendQueue.Enqueue(path);
             else skippedFolder |= Directory.Exists(path);
         }
         if (_sendQueue.Count == 0)
         {
-            if (skippedFolder && !_sending) ShowToast("資料夾不能直接傳，請先壓縮成一個檔案，或選資料夾裡的檔案", autoHide: true);
+            if (skippedFolder && !_sending) ShowToast("整個磁碟不能直接傳，請選裡面的資料夾或檔案", autoHide: true);
             return;
         }
         if (!_sending) _ = SendQueuedFilesAsync(skippedFolder);
@@ -473,21 +474,38 @@ public partial class RemoteScreenWindow : Window
         {
             var client = _client;
             if (client is null) { failure = "連線中斷，剩下的檔案沒有傳。"; break; }
-            string path = _sendQueue.Dequeue(), name = Path.GetFileName(path);
-            // 先確認讀得到再送：讀不到的檔案略過，送到一半出錯就是連線斷了
-            if (!CanRead(path)) { failure = $"「{name}」讀不到（可能正被其他程式使用或沒有權限），已略過。"; continue; }
+            string path = _sendQueue.Dequeue(), name = Path.GetFileName(Path.TrimEndingDirectorySeparator(path));
             string Remaining() => _sendQueue.Count > 0 ? $"　（還有 {_sendQueue.Count} 個）" : "";
+            string? zip = null;
+            if (Directory.Exists(path))
+            {
+                ShowToast($"正在壓縮資料夾「{name}」{Remaining()}", autoHide: false);
+                try { zip = await Task.Run(() => FolderPackage.CreateZip(path)); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+                {
+                    failure = $"資料夾「{name}」裡有檔案讀不到（可能正被其他程式使用或沒有權限），整個資料夾已略過。";
+                    continue;
+                }
+                name += ".zip";
+                if (_client is null) { FolderPackage.Delete(zip); failure = "連線中斷，剩下的檔案沒有傳。"; break; }
+            }
+            // 先確認讀得到再送：讀不到的檔案略過，送到一半出錯就是連線斷了
+            else if (!CanRead(path)) { failure = $"「{name}」讀不到（可能正被其他程式使用或沒有權限），已略過。"; continue; }
             ShowToast($"正在傳送「{name}」{Remaining()}", autoHide: false);
             var progress = new Progress<double>(v => ShowToast($"正在傳送「{name}」　{v:P0}{Remaining()}", autoHide: false));
             try
             {
-                await client.SendFileAsync(path, progress);
+                await client.SendFileAsync(zip ?? path, progress);
                 sent.Add(name);
             }
             catch
             {
                 failure = "連線中斷，剩下的檔案沒有傳。";
                 break;
+            }
+            finally
+            {
+                if (zip is not null) FolderPackage.Delete(zip);
             }
         }
         _sendQueue.Clear();
@@ -499,7 +517,7 @@ public partial class RemoteScreenWindow : Window
             1 => $"已送出「{sent[0]}」，對方存在「下載\\遠端協助收到的檔案」。",
             _ => $"已送出 {sent.Count} 個檔案，對方存在「下載\\遠端協助收到的檔案」。",
         };
-        if (skippedFolder) done += "資料夾沒有傳。";
+        if (skippedFolder) done += "整個磁碟沒有傳。";
         ShowToast(failure is null ? done : (done + failure).Trim(), autoHide: true);
     }
 

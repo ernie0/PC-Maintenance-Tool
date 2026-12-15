@@ -67,7 +67,7 @@
                             AutomationProperties.Name="送出 Ctrl+Alt+Del"
                             ToolTip="請對方電腦送出 Ctrl+Alt+Del（例如鎖定畫面要求先按這組鍵）。對方要安裝被控端服務、由系統管理員鎖定無人值守設定，並把這台電腦配對過" />
                     <Button Content="傳檔" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Click="OnSendFileClick"
-                            ToolTip="把檔案傳到對方的「下載\遠端協助收到的檔案」；也可以直接把檔案拖到遠端畫面上" />
+                            ToolTip="把檔案傳到對方的「下載\遠端協助收到的檔案」；也可以直接把檔案或資料夾拖到遠端畫面上（資料夾會先壓成一個 zip 檔）" />
                     <Button x:Name="ScaleButton" Content="實際大小" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0"
                             Click="OnScaleClick" ToolTip="不縮小，一個像素對一個像素，用捲軸看其他部分；對方螢幕比這個視窗大時，字會比較清楚" />
                     <Button x:Name="FullScreenButton" Content="全螢幕" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0"
