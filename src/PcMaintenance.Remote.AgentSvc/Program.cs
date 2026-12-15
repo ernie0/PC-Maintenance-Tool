@@ -6,8 +6,11 @@
 //       讓已授權的控制端看得到、操作得了 UAC 與鎖定畫面（授權規則見該程式）；並替它送出 Ctrl+Alt+Del。
 //       被控端本身仍以登入者權限執行。尚無使用者登入的登入畫面不支援（沒有被控端在跑）。
 // CLI：--install / --uninstall（需系統管理員）、--console（前景除錯跑）。
+// 被控端可能同時有兩份：獨立的被控端安裝程式，以及電腦維護工具安裝檔附帶的那份。服務名稱只有一個，
+// 所以 --install 遇到別份裝的服務就不動它，--uninstall 只移除指向自己這支 exe 的服務。
 using System.Diagnostics;
 using System.ServiceProcess;
+using Microsoft.Win32;
 using PcMaintenance.Remote.AgentSvc;
 
 const string ServiceName = "PcMaintRemoteAssistSvc";
@@ -32,12 +35,18 @@ string mode = args.Length > 0 ? args[0].ToLowerInvariant() : "";
 switch (mode)
 {
     case "--install":
+        if (InstalledServicePath() is { } existing && !IsThisExe(existing))
+        {
+            Console.WriteLine($"已有另一份被控端安裝的服務（{existing}），保留它、不重複安裝。");
+            return 0;
+        }
         SasPolicy.Enable();
         Run("sc.exe", $"create {ServiceName} binPath= \"{svcExe}\" start= auto DisplayName= \"{DisplayName}\"");
         Run("sc.exe", $"description {ServiceName} \"遠端協助被控端：開機即在背景待命，讓已配對的電腦可無人值守連入。\"");
         Run("sc.exe", $"start {ServiceName}");
         return 0;
     case "--uninstall":
+        if (InstalledServicePath() is not { } installed || !IsThisExe(installed)) return 0; // 沒裝，或是別份被控端的
         Run("sc.exe", $"stop {ServiceName}");
         Run("sc.exe", $"delete {ServiceName}");
         SasPolicy.Restore();
@@ -58,6 +67,20 @@ switch (mode)
         ServiceBase.Run(new AgentService(ServiceName, agentPath));
         return 0;
 }
+
+string? InstalledServicePath()
+{
+    try
+    {
+        using var key = Registry.LocalMachine.OpenSubKey($@"SYSTEM\CurrentControlSet\Services\{ServiceName}");
+        return key?.GetValue("ImagePath", null, RegistryValueOptions.DoNotExpandEnvironmentNames) as string;
+    }
+    catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException) { return null; }
+}
+
+bool IsThisExe(string imagePath) => string.Equals(
+    Path.GetFullPath(Environment.ExpandEnvironmentVariables(imagePath).Trim().Trim('"')), Path.GetFullPath(svcExe),
+    StringComparison.OrdinalIgnoreCase);
 
 static void Run(string file, string args)
 {

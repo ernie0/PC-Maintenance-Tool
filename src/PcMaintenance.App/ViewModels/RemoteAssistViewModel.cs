@@ -89,6 +89,25 @@ public sealed partial class RemoteAssistViewModel : PageViewModel
     private CancellationTokenSource? _cts;
     private bool _suppressMonitorSwitch; // 程式填入螢幕清單時，別讓自動選取觸發切換（否則被控端會無限重建擷取、畫面出不來）
 
+    /// <summary>這次安裝有沒有附帶被控端（安裝時可以不勾）。</summary>
+    public bool AgentBundled { get; } = RemoteAgentLauncher.Installed;
+
+    [RelayCommand]
+    private void OpenAgent()
+    {
+        if (!RemoteAgentLauncher.Installed)
+        {
+            Status = "這次安裝沒有包含遠端協助被控端。請重新執行電腦維護工具安裝檔並勾選「安裝遠端協助被控端」。";
+            return;
+        }
+        try
+        {
+            RemoteAgentLauncher.Start(_services.IsElevated);
+            Status = "已開啟被控端，把它視窗上的代碼和密碼告訴要協助你的人。";
+        }
+        catch (Exception ex) { Status = "被控端開不起來：" + ex.Message; }
+    }
+
     [RelayCommand]
     private async Task RefreshAgentsAsync()
     {

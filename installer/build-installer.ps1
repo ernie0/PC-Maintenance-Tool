@@ -8,6 +8,9 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $publish = Join-Path $root 'artifacts\publish'
 $publishLite = Join-Path $root 'artifacts\publish-lite'
+# 附帶的遠端協助被控端（完整版自帶 .NET、精簡版用電腦上的執行環境），服務放在 service\ 子資料夾。
+$agent = Join-Path $root 'artifacts\publish-agent'
+$agentLite = Join-Path $root 'artifacts\publish-agent-lite'
 $dist = Join-Path $root 'dist'
 $version = ([xml](Get-Content (Join-Path $root 'Directory.Build.props') -Raw)).Project.PropertyGroup.Version
 
@@ -18,21 +21,31 @@ if (-not $Iscc) {
 }
 if (-not $Iscc -or -not (Test-Path $Iscc)) { throw '找不到 Inno Setup 的 ISCC.exe，請用 -Iscc 指定' }
 
-dotnet test (Join-Path $root 'tests\PcMaintenance.Core.Tests') -c Release --nologo
-if ($LASTEXITCODE) { throw '測試沒有全部通過，停止打包' }
+foreach ($tests in 'tests\PcMaintenance.Core.Tests', 'tests\PcMaintenance.Remote.Core.Tests', 'tests\PcMaintenance.Remote.Agent.Tests') {
+  dotnet test (Join-Path $root $tests) -c Release --nologo
+  if ($LASTEXITCODE) { throw "測試沒有全部通過（$tests），停止打包" }
+}
 
-foreach ($folder in $publish, $publishLite) { if (Test-Path $folder) { Remove-Item $folder -Recurse -Force } }
+foreach ($folder in $publish, $publishLite, $agent, $agentLite) { if (Test-Path $folder) { Remove-Item $folder -Recurse -Force } }
 $project = Join-Path $root 'src\PcMaintenance.App\PcMaintenance.App.csproj'
 # 原生 DLL 留在 exe 旁邊而不是執行時解壓到暫存資料夾，防毒軟體比較不會攔。
 dotnet publish $project -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:DebugType=embedded -o $publish --nologo
 if ($LASTEXITCODE) { throw '發佈失敗（完整版）' }
 dotnet publish $project -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:DebugType=embedded -o $publishLite --nologo
 if ($LASTEXITCODE) { throw '發佈失敗（精簡版）' }
+$agentProject = Join-Path $root 'src\PcMaintenance.Remote.AgentApp\PcMaintenance.Remote.AgentApp.csproj'
+$svcProject = Join-Path $root 'src\PcMaintenance.Remote.AgentSvc\PcMaintenance.Remote.AgentSvc.csproj'
+foreach ($edition in @(@{ Dir = $agent; SelfContained = 'true' }, @{ Dir = $agentLite; SelfContained = 'false' })) {
+  dotnet publish $agentProject -c Release -r win-x64 --self-contained $edition.SelfContained -p:PublishSingleFile=true -p:DebugType=embedded -o $edition.Dir --nologo
+  if ($LASTEXITCODE) { throw '發佈失敗（被控端）' }
+  dotnet publish $svcProject -c Release -r win-x64 --self-contained $edition.SelfContained -p:PublishSingleFile=true -p:DebugType=embedded -o (Join-Path $edition.Dir 'service') --nologo
+  if ($LASTEXITCODE) { throw '發佈失敗（被控端服務）' }
+}
 
 $iss = Join-Path $PSScriptRoot 'PcMaintenance.iss'
-& $Iscc "/DPublishDir=$publish" "/DAppVersion=$version" "/O$dist" $iss
+& $Iscc "/DPublishDir=$publish" "/DAgentDir=$agent" "/DAppVersion=$version" "/O$dist" $iss
 if ($LASTEXITCODE) { throw '安裝檔編譯失敗（完整版）' }
-& $Iscc "/DPublishDir=$publishLite" "/DAppVersion=$version" "/DFrameworkDependent" "/O$dist" $iss
+& $Iscc "/DPublishDir=$publishLite" "/DAgentDir=$agentLite" "/DAppVersion=$version" "/DFrameworkDependent" "/O$dist" $iss
 if ($LASTEXITCODE) { throw '安裝檔編譯失敗（精簡版）' }
 
 foreach ($setup in (Join-Path $dist "PcMaintenance-Setup-$version.exe"), (Join-Path $dist "PcMaintenance-Setup-$version-lite.exe")) {
