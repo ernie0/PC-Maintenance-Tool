@@ -26,6 +26,16 @@ public sealed unsafe class H264Encoder : IDisposable
     private volatile int _pendingBitrateKbps;
     private volatile bool _keyframeRequested;
 
+    // 每張畫面送進編碼器到吐出來的耗時（量編碼器本身，不含排隊）。以時間戳對應，掉的畫面定期清掉。
+    private readonly ConcurrentDictionary<long, long> _fedAt = new();
+    private long _latencyTicks, _latencyCount;
+
+    /// <summary>
+    /// 這台電腦上連線中判定「跟不上」的編碼器（名稱 → 當時每張平均毫秒）。之後建立編碼器時先跳過它們；
+    /// 全部都跟不上時，挑當時最快的那個。程序結束就重來（換了驅動程式或設定可能就好了）。
+    /// </summary>
+    private static readonly ConcurrentDictionary<string, double> SlowEncoders = new(StringComparer.Ordinal);
+
     /// <summary>
     /// 關鍵影格間隔（秒）。畫面走 TCP 不會掉，不需要靠定期關鍵影格復原；編碼器預設每秒一張，
     /// 捲動網頁時一張就有 150～400 KB，慢網路上每來一張就塞車一次。拉長到 60 秒，換螢幕或編碼器重建時本來就會從關鍵影格開始。
@@ -98,14 +108,45 @@ public sealed unsafe class H264Encoder : IDisposable
 
     // ---- 編碼器選擇與自我測試 ----
 
-    /// <summary>回傳第一個通過自我測試的編碼器在 <see cref="Enumerate"/> 順序中的序號。</summary>
+    /// <summary>
+    /// 取出並歸零「上次取出以來」每張畫面的平均編碼耗時與張數（連線中每秒取一次，判斷是不是跟不上）。
+    /// </summary>
+    public (double AverageMs, int Frames) TakeLatency()
+    {
+        long ticks = Interlocked.Exchange(ref _latencyTicks, 0);
+        long count = Interlocked.Exchange(ref _latencyCount, 0);
+        return count == 0 ? (0, 0) : (ticks * 1000.0 / System.Diagnostics.Stopwatch.Frequency / count, (int)count);
+    }
+
+    /// <summary>
+    /// 記下這個編碼器跟不上，下次建立編碼器時改用別的。還有沒試過的編碼器時回傳 true（值得換）；
+    /// 全部都試過、都跟不上時回傳 false（換了也沒用，維持目前這個）。
+    /// </summary>
+    public static bool MarkSlow(string encoderName, double averageMs)
+    {
+        SlowEncoders[encoderName] = averageMs;
+        // 和 SelectEncoderIndex 一樣只列舉、不另外釋放（MF 物件多放一次會提早消失，之前就因此閃退過）。
+        return Enumerate().Any(cand => !SlowEncoders.ContainsKey(cand.Name));
+    }
+
+    /// <summary>
+    /// 回傳選用的編碼器在 <see cref="Enumerate"/> 順序中的序號：第一個通過自我測試、而且沒被判定跟不上的；
+    /// 都被判定跟不上時，依當時的耗時由快到慢挑第一個通過自我測試的。
+    /// </summary>
     private int? SelectEncoderIndex()
     {
         int index = 0;
+        var slow = new List<(int Index, double Ms)>();
         foreach (var cand in Enumerate())
         {
-            if (Probe(cand.Activate, cand.Hardware)) return index;
+            if (SlowEncoders.TryGetValue(cand.Name, out double ms)) slow.Add((index, ms));
+            else if (Probe(cand.Activate, cand.Hardware)) return index;
             index++;
+        }
+        foreach (var (slowIndex, _) in slow.OrderBy(x => x.Ms))
+        {
+            var cand = Enumerate().ElementAt(slowIndex);
+            if (Probe(cand.Activate, cand.Hardware)) return slowIndex;
         }
         return null;
     }
@@ -285,6 +326,7 @@ public sealed unsafe class H264Encoder : IDisposable
                     if (TryTakeInput(out var frame))
                     {
                         ApplyPendingControls();
+                        MarkFed(frame.ts);
                         FeedFrame(_mft!, frame.data, frame.ts);
                     }
                     else if (!drainSent)
@@ -310,6 +352,7 @@ public sealed unsafe class H264Encoder : IDisposable
         foreach (var (data, ts) in _input.GetConsumingEnumerable())
         {
             ApplyPendingControls();
+            MarkFed(ts);
             FeedFrame(_mft!, data, ts);
             EmitIfAny(DrainOne(_mft!));
         }
@@ -335,9 +378,20 @@ public sealed unsafe class H264Encoder : IDisposable
         catch (InvalidOperationException) { frame = default; return false; } // 已完成且排空
     }
 
+    private void MarkFed(long ts)
+    {
+        if (_fedAt.Count > 64) _fedAt.Clear(); // 編碼器丟掉的畫面不會有輸出，別讓它們一直留著
+        _fedAt[ts] = System.Diagnostics.Stopwatch.GetTimestamp();
+    }
+
     private bool EmitIfAny(EncodedFrame? f)
     {
         if (f is null) return false;
+        if (_fedAt.TryRemove(f.TimestampTicks, out long fedAt))
+        {
+            Interlocked.Add(ref _latencyTicks, System.Diagnostics.Stopwatch.GetTimestamp() - fedAt);
+            Interlocked.Increment(ref _latencyCount);
+        }
         FrameEncoded?.Invoke(f);
         return true;
     }

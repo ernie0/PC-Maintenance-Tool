@@ -36,8 +36,8 @@
                 <StackPanel>
                     <TextBlock Text="對方的畫面暫時看不到" Foreground="White" FontSize="18" FontWeight="SemiBold"
                                HorizontalAlignment="Center" AutomationProperties.AutomationId="ScreenBlocked" />
-                    <TextBlock Foreground="#E6FFFFFF" FontSize="14" TextWrapping="Wrap" TextAlignment="Center" Margin="0,8,0,0"
-                               Text="對方可能出現了權限確認視窗（UAC）、鎖定畫面或登入畫面，這些畫面無法遠端看到或操作。請對方在電腦前處理，處理完畫面會自動恢復，連線不會中斷。" />
+                    <TextBlock x:Name="BlockedReason" Foreground="#E6FFFFFF" FontSize="14" TextWrapping="Wrap" TextAlignment="Center" Margin="0,8,0,0"
+                               AutomationProperties.AutomationId="ScreenBlockedReason" />
                 </StackPanel>
             </Border>
 
@@ -63,6 +63,9 @@
                     <ComboBox x:Name="MonitorPicker" ItemsSource="{Binding Monitors}" SelectedItem="{Binding SelectedMonitor}"
                               DisplayMemberPath="Name" MinWidth="160" VerticalContentAlignment="Center"
                               AutomationProperties.Name="要看的螢幕" ToolTip="被控電腦有多個螢幕時，切換要看的螢幕" />
+                    <Button Content="Ctrl+Alt+Del" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Click="OnCtrlAltDelClick"
+                            AutomationProperties.Name="送出 Ctrl+Alt+Del"
+                            ToolTip="請對方電腦送出 Ctrl+Alt+Del（例如鎖定畫面要求先按這組鍵）。對方要安裝被控端服務、由系統管理員鎖定無人值守設定，並把這台電腦配對過" />
                     <Button Content="傳檔" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Click="OnSendFileClick"
                             ToolTip="把檔案傳到對方的「下載\遠端協助收到的檔案」；也可以直接把檔案拖到遠端畫面上" />
                     <Button x:Name="ScaleButton" Content="實際大小" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0"
@@ -90,6 +93,14 @@
                             BorderThickness="1" CornerRadius="4">
                         <TextBlock Text="網路較慢，已自動調低畫質" Foreground="{StaticResource WarningTextBrush}" FontSize="13"
                                    AutomationProperties.AutomationId="QualityReduced" />
+                    </Border>
+                    <!-- 對方正在顯示 UAC、鎖定畫面，而且這邊有授權可以操作 -->
+                    <Border x:Name="SecureBadge" Visibility="Collapsed" VerticalAlignment="Center" Margin="10,0,0,0" Padding="8,2"
+                            Background="{StaticResource WarningSoftBrush}" BorderBrush="{StaticResource WarningLineBrush}"
+                            BorderThickness="1" CornerRadius="4"
+                            ToolTip="對方正在顯示權限確認視窗（UAC）或鎖定畫面。這台電腦已配對、對方設定由系統管理員鎖定，所以可以直接操作；鎖定畫面要先按上方的 Ctrl+Alt+Del">
+                        <TextBlock Text="對方在權限確認或鎖定畫面，可直接操作" Foreground="{StaticResource WarningTextBrush}" FontSize="13"
+                                   AutomationProperties.AutomationId="SecureDesktopActive" />
                     </Border>
                 </WrapPanel>
             </DockPanel>

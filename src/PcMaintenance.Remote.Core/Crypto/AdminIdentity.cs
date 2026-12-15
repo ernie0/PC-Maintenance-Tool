@@ -58,13 +58,40 @@ public static class SessionBinding
         catch (ArgumentException) { return false; }
     }
 
-    private static readonly byte[] ChannelPrefix = Encoding.UTF8.GetBytes("pcm-remote-unattended-v1\n");
+    /// <summary>
+    /// 安全桌面用：控制端用身分私鑰簽「對方電腦安全桌面程式出的一次性題目＋控制端實際連到的 IP」。
+    /// 前綴和 <see cref="SignChannel"/> 不同，連線用的簽章拿不來開安全桌面，反之亦然。
+    /// 簽進 IP 是為了擋轉送：別台電腦把這台的題目轉給控制端簽，簽到的會是那台的 IP，這台的安全桌面程式不會接受。
+    /// </summary>
+    public static byte[] SignSecureDesktop(ECDsa identityPrivate, byte[] nonce, string targetAddress) =>
+        identityPrivate.SignData(ComposeSecureDesktop(nonce, targetAddress), HashAlgorithmName.SHA256);
 
-    private static byte[] ComposeChannel(byte[] channelBinding)
+    /// <summary>安全桌面程式驗證題目簽章；公鑰格式錯或驗不過都回 false。</summary>
+    public static bool VerifySecureDesktop(byte[] identityPublicKey, byte[] nonce, string targetAddress, byte[] signature)
     {
-        byte[] buffer = new byte[ChannelPrefix.Length + channelBinding.Length];
-        ChannelPrefix.CopyTo(buffer, 0);
-        channelBinding.CopyTo(buffer, ChannelPrefix.Length);
+        using var ec = ECDsa.Create();
+        try
+        {
+            ec.ImportSubjectPublicKeyInfo(identityPublicKey, out _);
+            return ec.VerifyData(ComposeSecureDesktop(nonce, targetAddress), signature, HashAlgorithmName.SHA256);
+        }
+        catch (CryptographicException) { return false; }
+        catch (ArgumentException) { return false; }
+    }
+
+    private static readonly byte[] ChannelPrefix = Encoding.UTF8.GetBytes("pcm-remote-unattended-v1\n");
+    private static readonly byte[] SecureDesktopPrefix = Encoding.UTF8.GetBytes("pcm-remote-secure-desktop-v1\n");
+
+    private static byte[] ComposeChannel(byte[] channelBinding) => Prefixed(ChannelPrefix, channelBinding);
+
+    private static byte[] ComposeSecureDesktop(byte[] nonce, string targetAddress) =>
+        Prefixed(SecureDesktopPrefix, [.. nonce, .. Encoding.UTF8.GetBytes("\n" + targetAddress)]);
+
+    private static byte[] Prefixed(byte[] prefix, byte[] data)
+    {
+        byte[] buffer = new byte[prefix.Length + data.Length];
+        prefix.CopyTo(buffer, 0);
+        data.CopyTo(buffer, prefix.Length);
         return buffer;
     }
 

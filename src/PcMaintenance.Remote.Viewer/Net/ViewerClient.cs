@@ -44,6 +44,7 @@ public sealed class ViewerClient : IDisposable
     /// </summary>
     public static readonly TimeSpan SilenceTimeout = TimeSpan.FromSeconds(10);
     private IReadOnlyList<MonitorDescriptor> _monitors = [];
+    private string? _targetAddress;
     private int _currentMonitor;
 
     public ViewerClient() => _incoming.FileSaved += p => FileReceived?.Invoke(p);
@@ -65,6 +66,16 @@ public sealed class ViewerClient : IDisposable
     public event Action? AwaitingConsent;
     /// <summary>區網直連驗證通過：參數為重連票（斷線後自動重連用；舊版被控端不驗證時為 null）。</summary>
     public event Action<string?>? Authorized;
+    /// <summary>被控端的安全桌面狀態（UAC、鎖定畫面能不能看、能不能操作）有變化。</summary>
+    public event Action<SecureDesktopState>? SecureDesktopStateChanged;
+    /// <summary>收到被控端的基本資訊（代碼、名稱、網路卡位址）。</summary>
+    public event Action<AgentInfo>? AgentInfoReceived;
+
+    /// <summary>
+    /// 這台控制端的身分。對方電腦的安全桌面程式出題時，用它自動簽回去；對方在已鎖定的已配對清單裡找得到這台，
+    /// 才看得到、操作得了 UAC 與鎖定畫面。不設就不回覆（安全桌面維持看不到）。
+    /// </summary>
+    public ControllerIdentity? SecureDesktopIdentity { get; set; }
 
     /// <summary>
     /// 區網直連被控端並持續接收，直到連線關閉或取消。交握後先送連線驗證（密碼或重連票），
@@ -76,6 +87,10 @@ public sealed class ViewerClient : IDisposable
         using var tcp = new TcpClient();
         await tcp.ConnectAsync(host, port, ct).ConfigureAwait(false);
         TcpKeepAlive.Apply(tcp.Client);
+        // 安全桌面簽章要簽進實際連到的 IP（不是輸入的名稱）；經伺服器轉送時沒有，就不回覆安全桌面題目。
+        _targetAddress = tcp.Client.RemoteEndPoint is System.Net.IPEndPoint remote
+            ? (remote.Address.IsIPv4MappedToIPv6 ? remote.Address.MapToIPv4() : remote.Address).ToString()
+            : null;
 
         using var link = await SecureSession.HandshakeAsync(tcp.GetStream(), isInitiator: true, ct).ConfigureAwait(false);
         VerificationCodeReady?.Invoke(link.VerificationCode); // 等對方按允許時就要能核對
@@ -244,6 +259,27 @@ public sealed class ViewerClient : IDisposable
                 if (RemoteFilesProtocol.TryDecodeListResponse(payload, out var rpath, out var rentries))
                     RemoteFilesReceived?.Invoke(rpath, rentries);
                 break;
+            case FrameType.SecureDesktop:
+                HandleSecureDesktop(payload);
+                break;
+            case FrameType.AgentInfo:
+                if (AgentInfoProtocol.TryDecode(payload, out var info)) AgentInfoReceived?.Invoke(info);
+                break;
+        }
+    }
+
+    private void HandleSecureDesktop(byte[] payload)
+    {
+        if (SecureDesktopProtocol.TryDecodeState(payload, out var state))
+        {
+            SecureDesktopStateChanged?.Invoke(state);
+        }
+        else if (SecureDesktopProtocol.TryDecodeChallenge(payload, out var nonce)
+                 && SecureDesktopIdentity is { } identity && _targetAddress is { } target && _link is { } link)
+        {
+            byte[] proof = SecureDesktopProtocol.EncodeProof(nonce, identity.PublicKey, target, identity.SignSecureDesktop(nonce, target));
+            _ = link.SendAsync(FrameType.SecureDesktop, proof)
+                .ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
         }
     }
 
@@ -307,6 +343,10 @@ public sealed class ViewerClient : IDisposable
         var m = _monitors.FirstOrDefault(x => x.Index == _currentMonitor) ?? _monitors.FirstOrDefault();
         if (m is not null) { _displayW = m.Width; _displayH = m.Height; }
     }
+
+    /// <summary>請對方送出 Ctrl+Alt+Del（要對方裝了被控端服務、而且這台在已鎖定的已配對清單裡）。</summary>
+    public Task SendCtrlAltDelAsync(CancellationToken ct = default) =>
+        _link?.SendAsync(FrameType.SecureDesktop, SecureDesktopProtocol.EncodeSendSas(), ct) ?? Task.CompletedTask;
 
     public Task SendInputAsync(InputEvent ev, CancellationToken ct = default) =>
         _link?.SendAsync(FrameType.Input, ev.Encode(), ct) ?? Task.CompletedTask;

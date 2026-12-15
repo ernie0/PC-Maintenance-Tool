@@ -41,4 +41,13 @@ public enum FrameType : byte
 
     /// <summary>連線品質：延遲、位元率、是否因網路慢而降畫質（被控端 → 控制端）。見 <see cref="StreamFeedback"/>。</summary>
     StreamStats = 13,
+
+    /// <summary>
+    /// 安全桌面（UAC 權限確認、鎖定畫面）：被控端轉來的身分題目、控制端的簽章回覆、目前狀態、Ctrl+Alt+Del 要求。
+    /// 見 <see cref="SecureDesktopProtocol"/>。舊版程式收到會略過。
+    /// </summary>
+    SecureDesktop = 14,
+
+    /// <summary>被控端的基本資訊（代碼、名稱、網路卡位址），驗證通過後送一次，控制端記下來供網路喚醒。見 <see cref="AgentInfoProtocol"/>。</summary>
+    AgentInfo = 15,
 }

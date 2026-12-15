@@ -63,6 +63,46 @@ public static class LocalAddresses
         VirtualSwitchMarkers.Any(m => c.Description.Contains(m, StringComparison.OrdinalIgnoreCase)
                                       || c.Name.Contains(m, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>
+    /// 這個 IP 是不是這台電腦網卡上的位址（含 VPN，不含本機回送）。安全桌面用來確認控制端是直接連到這台。
+    /// IPv6 只比位址本身、不比介面編號（兩端看到的介面編號不同）。
+    /// </summary>
+    public static bool IsThisComputer(string address)
+    {
+        if (!IPAddress.TryParse(address, out var ip) || IPAddress.IsLoopback(ip)) return false;
+        if (ip.IsIPv4MappedToIPv6) ip = ip.MapToIPv4();
+        byte[] wanted = ip.GetAddressBytes();
+        try
+        {
+            return NetworkInterface.GetAllNetworkInterfaces()
+                .SelectMany(nic => nic.GetIPProperties().UnicastAddresses)
+                .Any(u => u.Address.GetAddressBytes().AsSpan().SequenceEqual(wanted));
+        }
+        catch (NetworkInformationException) { return false; }
+    }
+
+    /// <summary>
+    /// 實體網路卡（有線、Wi-Fi）的位址，網路喚醒用。不看目前有沒有連線（關機前常用的那張網卡也要列）；
+    /// 濾掉虛擬交換器與 VPN。有線網卡排前面（網路喚醒多半只有有線網卡支援）。
+    /// </summary>
+    public static IReadOnlyList<string> PhysicalMacAddresses()
+    {
+        var result = new List<(bool Wired, string Mac)>();
+        try
+        {
+            foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
+            {
+                if (!IsPhysical(nic.NetworkInterfaceType)) continue;
+                var candidate = new Candidate(nic.Name, nic.Description, nic.OperationalStatus, nic.NetworkInterfaceType, IPAddress.None);
+                if (IsVirtualSwitch(candidate)) continue;
+                string mac = Core.Protocol.WakeOnLan.Normalize(nic.GetPhysicalAddress().ToString());
+                if (Core.Protocol.WakeOnLan.IsValidMac(mac)) result.Add((nic.NetworkInterfaceType != NetworkInterfaceType.Wireless80211, mac));
+            }
+        }
+        catch (NetworkInformationException) { /* 讀不到就當沒有 */ }
+        return result.OrderByDescending(r => r.Wired).Select(r => r.Mac).Distinct().ToList();
+    }
+
     private static bool IsPhysical(NetworkInterfaceType type) =>
         type is NetworkInterfaceType.Ethernet or NetworkInterfaceType.GigabitEthernet or NetworkInterfaceType.FastEthernetT
             or NetworkInterfaceType.FastEthernetFx or NetworkInterfaceType.Wireless80211;

@@ -28,6 +28,9 @@ public sealed class ControllerIdentity : IDisposable
     /// <summary>用身分私鑰簽這條連線的通道綁定值。</summary>
     public byte[] SignChannel(byte[] channelBinding) => SessionBinding.SignChannel(_key, channelBinding);
 
+    /// <summary>用身分私鑰簽對方安全桌面程式出的一次性題目與實際連到的 IP（見 <see cref="SessionBinding.SignSecureDesktop"/>）。</summary>
+    public byte[] SignSecureDesktop(byte[] nonce, string targetAddress) => SessionBinding.SignSecureDesktop(_key, nonce, targetAddress);
+
     /// <summary>新建一組身分金鑰（不落檔）。</summary>
     public static ControllerIdentity Create() => new(ECDsa.Create(ECCurve.NamedCurves.nistP256));
 

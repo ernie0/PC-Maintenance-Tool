@@ -6,6 +6,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using PcMaintenance.Remote.Agent.Session;
 using PcMaintenance.Remote.Core.Discovery;
+using PcMaintenance.Remote.Core.Protocol;
 
 namespace PcMaintenance.Remote.AgentApp;
 
@@ -36,7 +37,14 @@ public partial class MainWindow : Window
         _gate.Notice += message => Dispatcher.BeginInvoke(() => ShowNotice(message));
         _unattended.Changed += () => Dispatcher.BeginInvoke(ShowUnattendedStatus);
 
-        _listener = new AgentListener(new IPEndPoint(startup.Bind, startup.Port), new AgentSessionOptions(), _gate);
+        // 連上後告訴控制端代碼與網路卡位址（控制端記下來，之後可以網路喚醒這台）；
+        // 有安裝被控端服務時，已授權的控制端也看得到、操作得了 UAC 與鎖定畫面。
+        var sessionOptions = new AgentSessionOptions
+        {
+            Info = new AgentInfo(_code, Environment.MachineName, LocalAddresses.PhysicalMacAddresses()),
+            SecureDesktop = true,
+        };
+        _listener = new AgentListener(new IPEndPoint(startup.Bind, startup.Port), sessionOptions, _gate);
         _listener.SessionStarted += info => Dispatcher.BeginInvoke(() => ShowConnected(info));
         _listener.SessionEnded += () => Dispatcher.BeginInvoke(ShowWaiting);
 

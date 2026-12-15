@@ -4,6 +4,7 @@ using PcMaintenance.Remote.Agent.Clipboard;
 using PcMaintenance.Remote.Agent.Encoding;
 using PcMaintenance.Remote.Agent.Files;
 using PcMaintenance.Remote.Agent.Input;
+using PcMaintenance.Remote.Agent.SecureDesktop;
 using PcMaintenance.Remote.Core.Protocol;
 using PcMaintenance.Remote.Core.Transport;
 
@@ -14,6 +15,19 @@ public sealed record AgentSessionOptions
     public int Fps { get; init; } = 30;
     public int BitrateKbps { get; init; } = 4000;
     public int StartMonitorIndex { get; init; } = 0;
+
+    /// <summary>連上後告訴控制端的基本資訊（代碼、名稱、網路卡位址，供網路喚醒）；null 就不送。</summary>
+    public AgentInfo? Info { get; init; }
+
+    /// <summary>
+    /// 有安裝被控端服務時，連到同一工作階段的安全桌面程式，讓已授權的控制端看得到、操作得了 UAC 與鎖定畫面
+    /// （見 <see cref="SecureDesktopHelper"/>）。測試不開。
+    /// </summary>
+    public bool SecureDesktop { get; init; }
+
+    /// <summary>建立安全桌面程式的連線（測試用來換成本機的假程式）。</summary>
+    internal Func<SecureDesktopClient> CreateSecureDesktop { get; init; } =
+        () => new SecureDesktopClient(System.Diagnostics.Process.GetCurrentProcess().SessionId);
 
     /// <summary>建立擷取器（測試用來模擬擷取暫時失敗）。</summary>
     internal Func<int, DesktopDuplicator> CreateCapturer { get; init; } = index => new DesktopDuplicator(index);
@@ -45,6 +59,13 @@ public sealed class AgentSession : IAsyncDisposable
     private DesktopDuplicator? _capturer; // null＝目前擷取不到畫面，擷取迴圈會定時重試
     private int _monitorIndex;
     private H264Encoder? _encoder;
+    private EncoderWatch? _encoderWatch;
+    private SecureDesktopClient? _secure;
+    private byte[]? _helperFrame;          // 安全桌面程式送來、還沒編碼的最新一張
+    private double _helperFrameAt = double.NegativeInfinity;
+    private volatile bool _screenBlocked;
+    private SecureDesktopState? _sentSecureState;
+    private readonly object _secureStateLock = new();
     private volatile int _switchRequest = -1;
     private long _inputsReceived;
     private CancellationToken _ct;
@@ -92,6 +113,8 @@ public sealed class AgentSession : IAsyncDisposable
 
         // 螢幕清單先送一次
         EnqueueMonitorList();
+        if (_opts.Info is { } info) EnqueueControl(FrameType.AgentInfo, AgentInfoProtocol.Encode(info));
+        if (_opts.SecureDesktop) StartSecureDesktop();
 
         // 被控端剪貼簿有新文字就送往控制端
         _clipboard.TextCopied += text => EnqueueControl(FrameType.Clipboard, System.Text.Encoding.UTF8.GetBytes(text));
@@ -115,7 +138,89 @@ public sealed class AgentSession : IAsyncDisposable
         Dbg($"session end: inputs received = {_inputsReceived}");
         // 收尾：放開連線期間還按著的鍵與滑鼠鍵，避免遠端卡住（例如按著 Ctrl 時斷線）。
         try { _injector.ReleaseAll(); } catch { }
+        if (_secure is { } secure) await secure.DisposeAsync().ConfigureAwait(false);
     }
+
+    // ---- 安全桌面（UAC、鎖定畫面）----
+
+    private void StartSecureDesktop()
+    {
+        var secure = _opts.CreateSecureDesktop();
+        secure.ChallengeReceived += nonce => EnqueueControl(FrameType.SecureDesktop, SecureDesktopProtocol.EncodeChallenge(nonce));
+        secure.FrameReceived += payload => Volatile.Write(ref _helperFrame, payload);
+        secure.StateChanged += UpdateSecureState;
+        secure.SetMonitor(_opts.StartMonitorIndex);
+        _secure = secure;
+        secure.Start();
+    }
+
+    /// <summary>依安全桌面程式的狀態告訴控制端現在能不能看、能不能操作（有變化才送）。</summary>
+    private void UpdateSecureState()
+    {
+        if (_secure is not { } secure) return;
+        SecureDesktopState state =
+            !secure.Connected ? (_screenBlocked ? SecureDesktopState.NoService : SecureDesktopState.Normal)
+            : !secure.Secure ? SecureDesktopState.Normal
+            : secure.Lease switch
+            {
+                LeaseState.Granted => SecureDesktopState.Controllable,
+                LeaseState.NotLocked => SecureDesktopState.NotLocked,
+                LeaseState.NotPaired => SecureDesktopState.NotPaired,
+                LeaseState.NotThisComputer => SecureDesktopState.NotDirect,
+                _ => SecureDesktopState.Unavailable,
+            };
+        lock (_secureStateLock)
+        {
+            if (_sentSecureState == state) return;
+            _sentSecureState = state;
+        }
+        EnqueueControl(FrameType.SecureDesktop, SecureDesktopProtocol.EncodeState(state));
+    }
+
+    private void HandleSecureDesktop(byte[] payload)
+    {
+        switch (SecureDesktopProtocol.PeekKind(payload))
+        {
+            case SecureDesktopProtocol.Kind.Proof:
+                if (_secure is { } secure) _ = secure.SendProofAsync(payload);
+                break;
+            case SecureDesktopProtocol.Kind.SendSas:
+                if (_secure is { Connected: true } helper) _ = helper.SendSasAsync();
+                else EnqueueControl(FrameType.SecureDesktop, SecureDesktopProtocol.EncodeState(SecureDesktopState.NoService));
+                break;
+        }
+    }
+
+    /// <summary>
+    /// 擷取不到畫面時，如果安全桌面程式送來了畫面，就編碼送出（尺寸和目前的編碼器不同時重建）。回傳這次有沒有送。
+    /// </summary>
+    private bool TrySubmitHelperFrame(double now, double frameMs, long frameTicks, ref long lastFrame)
+    {
+        if (Interlocked.Exchange(ref _helperFrame, null) is not { } payload) return false;
+        if (!HelperPipe.TryDecodeFrame(payload, out int width, out int height, out var nv12)) return false;
+        _helperFrameAt = now;
+        if (!_flow.ShouldCapture(Volatile.Read(ref _videoPending) + (_encoder?.PendingInput ?? 0), now)) return true;
+        try
+        {
+            if (_encoder is null || _encoderWidth != width || _encoderHeight != height)
+            {
+                DropEncoder();
+                BuildEncoder(width, height);
+            }
+            long frame = Math.Max(lastFrame + 1, (long)(now / frameMs));
+            lastFrame = frame;
+            _encoder!.Submit(nv12.Span, frame * frameTicks);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Dbg("captureloop: secure desktop frame failed: " + ex.Message);
+            DropEncoder();
+        }
+        return true;
+    }
+
+    /// <summary>最近 2 秒內有安全桌面的畫面進來：控制端看得到，不算「畫面暫時看不到」。</summary>
+    private bool HelperFeeding(double now) => now - _helperFrameAt < 2000;
 
     private async Task SendPumpAsync(ISecureLink link, CancellationToken ct)
     {
@@ -163,10 +268,16 @@ public sealed class AgentSession : IAsyncDisposable
             switch (type)
             {
                 case FrameType.Input:
-                    if (InputEvent.TryDecode(payload, out var ev)) { _injector.Inject(ev); _inputsReceived++; }
+                    if (InputEvent.TryDecode(payload, out var ev))
+                    {
+                        // 對方正在顯示安全桌面、而且這邊有授權：鍵盤滑鼠交給安全桌面程式送進去
+                        if (_secure is { RoutesInput: true } secure) _ = secure.SendInputAsync(ev);
+                        else _injector.Inject(ev);
+                        _inputsReceived++;
+                    }
                     break;
                 case FrameType.MonitorSwitch:
-                    if (MonitorProtocol.TryDecodeSwitch(payload, out int idx)) _switchRequest = idx;
+                    if (MonitorProtocol.TryDecodeSwitch(payload, out int idx)) { _switchRequest = idx; _secure?.SetMonitor(idx); }
                     break;
                 case FrameType.Clipboard:
                     _clipboard.SetText(System.Text.Encoding.UTF8.GetString(payload));
@@ -177,6 +288,9 @@ public sealed class AgentSession : IAsyncDisposable
                     break;
                 case FrameType.RemoteFiles:
                     _ = HandleRemoteFilesAsync(payload);
+                    break;
+                case FrameType.SecureDesktop:
+                    HandleSecureDesktop(payload);
                     break;
                 case FrameType.VideoAck:
                     if (StreamFeedback.TryDecodeAck(payload, out long ackTs)) _flow.OnAck(ackTs, NowMs);
@@ -226,6 +340,8 @@ public sealed class AgentSession : IAsyncDisposable
             double lastChange = NowMs;   // 上次畫面有變（或剛換編碼器）的時間
             double nextStats = NowMs + 1000;
             double nextRetry = 0, retryDelay = FirstRetryMs;
+            long helperFrame = 0;
+            _encoderWatch = new EncoderWatch(frameMs);
 
             while (!ct.IsCancellationRequested)
             {
@@ -241,7 +357,11 @@ public sealed class AgentSession : IAsyncDisposable
                 if (_capturer is null)
                 {
                     double t = NowMs;
-                    if (t >= nextRetry)
+                    // 安全桌面程式送來的畫面（UAC、鎖定畫面，而且這邊有授權）
+                    TrySubmitHelperFrame(t, frameMs, frameTicks, ref helperFrame);
+                    // 正在顯示安全桌面的畫面時不重試一般擷取（失敗會連編碼器一起丟掉）；安全桌面結束後再試。
+                    bool onSecureDesktop = _secure is { Secure: true } && HelperFeeding(t);
+                    if (!onSecureDesktop && t >= nextRetry)
                     {
                         if (TryStartCapture())
                         {
@@ -257,10 +377,12 @@ public sealed class AgentSession : IAsyncDisposable
                     }
                     if (t >= nextStats)
                     {
-                        EnqueueStats(screenBlocked: true);
+                        bool blocked = !HelperFeeding(t);
+                        if (blocked != _screenBlocked) { _screenBlocked = blocked; UpdateSecureState(); }
+                        EnqueueStats(screenBlocked: blocked);
                         nextStats = t + 1000;
                     }
-                    ct.WaitHandle.WaitOne(100);
+                    ct.WaitHandle.WaitOne(_secure is { RoutesInput: true } ? 15 : 100);
                     continue;
                 }
 
@@ -277,8 +399,10 @@ public sealed class AgentSession : IAsyncDisposable
                 }
                 if (now >= nextStats)
                 {
+                    if (_screenBlocked) { _screenBlocked = false; UpdateSecureState(); }
                     EnqueueStats(screenBlocked: false);
                     nextStats = now + 1000;
+                    CheckEncoderSpeed();
                 }
 
                 // 網路上還有畫面在排隊就先不拍；之後拍到的會是最新的畫面
@@ -347,11 +471,32 @@ public sealed class AgentSession : IAsyncDisposable
         EnqueueControl(FrameType.StreamStats, StreamFeedback.EncodeStats(
             screenBlocked ? _flow.Stats with { FramesPerSecond = 0, ScreenBlocked = true } : _flow.Stats));
 
+    /// <summary>
+    /// 編碼器連續幾秒跟不上（每張畫面的編碼時間超過可用的時間）：記下它、換下一個編碼器（例如另一張顯示卡的、或軟體編碼）。
+    /// 全部都試過時維持目前這個。
+    /// </summary>
+    private void CheckEncoderSpeed()
+    {
+        if (_encoder is not { } encoder || _encoderWatch is not { } watch) return;
+        var (averageMs, frames) = encoder.TakeLatency();
+        if (!watch.Report(averageMs, frames)) return;
+        watch.Reset();
+        if (!H264Encoder.MarkSlow(encoder.EncoderName, averageMs)) return;
+        Dbg($"captureloop: encoder {encoder.EncoderName} too slow ({averageMs:0.0} ms/frame), switching");
+        try { RebuildEncoder(); }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Dbg("captureloop: encoder switch failed: " + ex.Message);
+            LoseCapture();
+        }
+    }
+
     /// <summary>開始擷取 <see cref="_monitorIndex"/> 並建好編碼器；失敗（例如目前是安全桌面）時全部放掉、回傳 false。</summary>
     private bool TryStartCapture()
     {
         try
         {
+            DropEncoder(); // 可能是剛才編安全桌面畫面的編碼器（尺寸不一定相同）
             _capturer = _opts.CreateCapturer(_monitorIndex);
             var m = _capturer.Monitor;
             _injector.SetMonitorBounds(m.Left, m.Top, m.Width, m.Height);
@@ -389,13 +534,18 @@ public sealed class AgentSession : IAsyncDisposable
         try { old?.Stop(); old?.Dispose(); } catch { }
     }
 
-    private void BuildEncoder()
+    private void BuildEncoder() => BuildEncoder(_capturer!.Width, _capturer.Height);
+
+    private int _encoderWidth, _encoderHeight;
+
+    private void BuildEncoder(int width, int height)
     {
         // 用目前調過的位元率：網路慢時切換螢幕，不會又從最高畫質開始塞車
-        var enc = new H264Encoder(_capturer!.Width, _capturer.Height, _opts.Fps, _flow.BitrateKbps);
+        var enc = new H264Encoder(width, height, _opts.Fps, _flow.BitrateKbps);
         enc.FrameEncoded += OnFrameEncoded;
         enc.Start();
-        _encoder = enc;
+        (_encoder, _encoderWidth, _encoderHeight) = (enc, width, height);
+        _encoderWatch?.Reset();
     }
 
     private void OnFrameEncoded(EncodedFrame f)
