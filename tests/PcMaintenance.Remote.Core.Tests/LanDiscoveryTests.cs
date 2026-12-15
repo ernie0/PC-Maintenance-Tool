@@ -76,6 +76,31 @@ public class LanDiscoveryTests
     }
 
     [Fact]
+    public async Task A_remembered_address_outside_the_broadcast_range_is_queried_directly()
+    {
+        using var responder = new LanResponder(() => Sample(), IPAddress.Loopback, port: 0);
+        responder.Start();
+        using var cts = new CancellationTokenSource();
+        var running = responder.RunAsync(cts.Token);
+        // 廣播送到另一個沒人聽的 port，只有直接查詢上次的位址才會到被控端（模擬不同網段）。
+        using var silent = new System.Net.Sockets.UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        int unusedPort = ((IPEndPoint)silent.Client.LocalEndPoint!).Port;
+        var remembered = new[] { new IPEndPoint(IPAddress.Loopback, responder.BoundPort) };
+        try
+        {
+            Assert.Empty(await LanFinder.FindAsync("123456789", TimeSpan.FromMilliseconds(800), unusedPort));
+            var found = Assert.Single(await LanFinder.FindAsync("123456789", TimeSpan.FromSeconds(2), unusedPort, remembered));
+            Assert.Equal(IPAddress.Loopback, found.Address);
+            Assert.Empty(await LanFinder.FindAsync("999999999", TimeSpan.FromMilliseconds(800), unusedPort, remembered));
+        }
+        finally
+        {
+            cts.Cancel();
+            await running;
+        }
+    }
+
+    [Fact]
     public async Task Finder_rejects_malformed_code()
     {
         await Assert.ThrowsAsync<ArgumentException>(() => LanFinder.FindAsync("12345", TimeSpan.FromMilliseconds(100)));

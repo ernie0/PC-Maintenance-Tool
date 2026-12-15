@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Net;
+using System.Net.Sockets;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -135,7 +137,10 @@ public sealed partial class RemoteAssistViewModel : PageViewModel
 
     private bool CanSearch() => !IsSearching;
 
-    /// <summary>主要連法：用代碼在區網找到對方，再用密碼連線。</summary>
+    /// <summary>
+    /// 主要連法：用代碼在區網找到對方，再用密碼連線。連過的電腦另外直接向上次的位址查詢，
+    /// 所以經 VPN 或不同網段連過一次（用 IP）之後，下次輸入代碼也找得到；回覆的代碼要相符才會連。
+    /// </summary>
     [RelayCommand(CanExecute = nameof(CanSearch))]
     private async Task ConnectByCodeAsync()
     {
@@ -152,7 +157,7 @@ public sealed partial class RemoteAssistViewModel : PageViewModel
         IsSearching = true;
         Status = $"正在區網上尋找代碼 {shown}…";
         LanAgent? target;
-        try { target = (await LanFinder.FindAsync(code, FindByCodeTimeout)).FirstOrDefault(); }
+        try { target = (await LanFinder.FindAsync(code, FindByCodeTimeout, extraTargets: LastKnownAddress(code))).FirstOrDefault(); }
         catch (Exception ex) { Status = "搜尋失敗：" + ex.Message; return; }
         finally { IsSearching = false; }
 
@@ -163,6 +168,12 @@ public sealed partial class RemoteAssistViewModel : PageViewModel
         }
         StartDirect(target.Address.ToString(), target.Port, password, target.Name);
     }
+
+    /// <summary>連過這個代碼、而且上次用的是 IPv4 位址時，回傳那個位址的搜尋 port。</summary>
+    private IEnumerable<IPEndPoint>? LastKnownAddress(string code) =>
+        IPAddress.TryParse(_wakeBook.Find(code, null)?.LastHost, out var address) && address.AddressFamily == AddressFamily.InterNetwork
+            ? [new IPEndPoint(address, LanDiscoveryProtocol.DefaultPort)]
+            : null;
 
     /// <summary>列出區網上開著被控端的電腦，選一台就帶入代碼。</summary>
     [RelayCommand(CanExecute = nameof(CanSearch))]
