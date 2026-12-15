@@ -231,7 +231,7 @@ public sealed partial class RemoteAssistViewModel : PageViewModel
 
     /// <summary>
     /// 網路喚醒：用上方的代碼（或進階的 IP）找連過的電腦，對區網廣播喚醒封包。
-    /// 要連過一次才有對方的網路卡位址；對方的 BIOS 與網路卡要開啟網路喚醒、而且要在同一個區網。
+    /// 要連過一次才有對方的網路卡位址；對方的 BIOS 與網路卡要開啟網路喚醒。同一個區網最可靠，別的網段要看路由器。
     /// </summary>
     [RelayCommand]
     private async Task WakeAsync()
@@ -243,12 +243,12 @@ public sealed partial class RemoteAssistViewModel : PageViewModel
             return;
         }
         int sent;
-        try { sent = await WakeOnLan.SendAsync(entry.MacAddresses); }
+        try { sent = await WakeOnLan.SendAsync(entry.MacAddresses, entry.LastHost); }
         catch (Exception ex) { Status = "喚醒封包送不出去：" + ex.Message; return; }
         string name = string.IsNullOrEmpty(entry.Name) ? "對方電腦" : entry.Name;
         Status = sent == 0
             ? "喚醒封包送不出去：這台電腦目前沒有可用的網路。"
-            : $"已送出喚醒封包給 {name}。對方大約 30 秒到 1 分鐘開機，之後再按「連線」。（要在同一個區網，對方的 BIOS 與網路卡也要開啟網路喚醒）";
+            : $"已送出喚醒封包給 {name}。對方大約 30 秒到 1 分鐘開機，之後再按「連線」。（同一個區網最可靠；對方的 BIOS 與網路卡也要開啟網路喚醒）";
     }
 
     private static string DigitsOnly(string? text) => new((text ?? "").Where(char.IsAsciiDigit).ToArray());
