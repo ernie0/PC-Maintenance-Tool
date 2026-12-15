@@ -27,6 +27,9 @@ UninstallDisplayIcon={app}\RemoteAssistAgent.exe
 UninstallDisplayName=遠端協助 被控端
 Compression=lzma2/max
 SolidCompression=yes
+; 被控端與系統服務各自內含同一份 .NET 執行環境；字典開到 256 MB 讓第二份幾乎不佔空間（安裝時解壓縮約需 256 MB 記憶體）。
+LZMADictionarySize=262144
+LZMANumFastBytes=273
 WizardStyle=modern
 CloseApplications=yes
 VersionInfoVersion={#AppVersion}
