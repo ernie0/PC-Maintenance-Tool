@@ -20,7 +20,6 @@ public sealed record PairedController
     public string Label { get; init; } = "";
 
     public DateTimeOffset PairedAt { get; init; }
-    public DateTimeOffset LastSeen { get; init; }
 }
 
 /// <summary>
@@ -39,14 +38,17 @@ public sealed record UnattendedConfig
     public ComputerKind ComputerKind { get; init; } = ComputerKind.Employee;
 
     /// <summary>
-    /// 開放配對新的控制端：打開時，帶對固定密碼、身分簽章正確、但還沒配對過的控制端，首次連線即登錄成已配對。
-    /// 設定好之後應關閉，之後只有清單裡的控制端能連。
+    /// 開放配對新的控制端到這個時間為止（null＝沒開放）。開放期間，帶對固定密碼、身分簽章正確、
+    /// 但還沒配對過的控制端可以配對；時間到自動關閉，不會有人忘了關而一直開著。
     /// </summary>
-    public bool AllowNewPairing { get; init; }
+    public DateTimeOffset? PairingOpenUntil { get; init; }
 
     /// <summary>已配對、可無人值守連入的控制端。</summary>
     public IReadOnlyList<PairedController> Paired { get; init; } = [];
 
     /// <summary>已設定固定密碼且已開啟。</summary>
     public bool Ready => Enabled && !string.IsNullOrEmpty(PasswordHash);
+
+    /// <summary>此刻是否還在開放配對。</summary>
+    public bool IsPairingOpen(DateTimeOffset now) => PairingOpenUntil is { } until && now < until;
 }

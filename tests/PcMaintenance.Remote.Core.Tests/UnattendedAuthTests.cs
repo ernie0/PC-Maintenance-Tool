@@ -88,6 +88,18 @@ public class SignChannelTests
     }
 
     [Fact]
+    public void The_short_id_people_compare_is_the_start_of_the_fingerprint()
+    {
+        using var identity = ControllerIdentity.Create();
+
+        string id = SessionBinding.ShortId(identity.Fingerprint);
+
+        Assert.Matches("^[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$", id);
+        Assert.StartsWith(id.Replace("-", ""), identity.Fingerprint, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(id, SessionBinding.ShortId(identity.Fingerprint.ToLowerInvariant())); // 大小寫寫法不影響
+    }
+
+    [Fact]
     public void ControllerIdentity_persists_the_same_fingerprint_across_loads()
     {
         string path = Path.Combine(Path.GetTempPath(), "pcm-ut-" + Guid.NewGuid().ToString("N") + ".key");

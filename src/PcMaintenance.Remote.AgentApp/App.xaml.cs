@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Runtime.InteropServices;
 using System.Windows;
+using PcMaintenance.Remote.Agent.Session;
 using PcMaintenance.Remote.Core.Discovery;
 
 namespace PcMaintenance.Remote.AgentApp;
@@ -22,6 +23,7 @@ public sealed record AgentStartup
     /// <summary>
     /// --bind 127.0.0.1 只接受本機連線（單機測試時不會跳出防火牆詢問）；--port、--discovery-port 改 port；
     /// --sample-addresses 顯示示範位址（說明書截圖用）；--minimized 最小化啟動（服務帶起無人值守用）。
+    /// 另有 --unattended-settings：只開無人值守設定視窗（見 <see cref="App.OnStartup"/>）。
     /// </summary>
     public static AgentStartup Parse(string[] args)
     {
@@ -49,6 +51,16 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+
+        // 「以系統管理員身分開啟設定」另開的程序：只開無人值守設定視窗，不啟動連線服務，
+        // 也不占用「只開一個」的名額（一般權限的被控端通常正開著）。
+        if (e.Args.Contains(UnattendedWindow.StandaloneArgument))
+        {
+            var settings = new UnattendedWindow(new UnattendedStore(), standalone: true);
+            MainWindow = settings;
+            settings.Show();
+            return;
+        }
 
         // 同一個使用者只開一個；再點一次就把已開著的視窗叫到前面。
         _singleInstance = new Mutex(true, @"Local\PcMaintenanceRemoteAssistAgent", out bool createdNew);

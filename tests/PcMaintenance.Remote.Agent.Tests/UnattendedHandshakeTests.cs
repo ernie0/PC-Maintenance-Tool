@@ -13,9 +13,9 @@ namespace PcMaintenance.Remote.Agent.Tests;
 /// </summary>
 public sealed class UnattendedHandshakeTests : IDisposable
 {
-    private readonly string _path = Path.Combine(Path.GetTempPath(), "pcm-hs-" + Guid.NewGuid().ToString("N") + ".json");
+    private readonly UnattendedTestFolder _folder = new();
 
-    public void Dispose() { try { File.Delete(_path); } catch { } }
+    public void Dispose() => _folder.Dispose();
 
     private async Task<(DirectAuthDecision agentDecision, DirectAuthOutcome? controllerOutcome, Exception? controllerError, UnattendedStore store)>
         RunAsync(UnattendedStore store, Func<ISecureLink, DirectAuthRequest> buildRequest, bool consentReturns = false)
@@ -53,11 +53,11 @@ public sealed class UnattendedHandshakeTests : IDisposable
 
     private UnattendedStore ReadyStore(ComputerKind kind = ComputerKind.Employee, bool openPairing = true)
     {
-        var store = new UnattendedStore(_path);
+        var store = new UnattendedStore(_folder.ConfigPath);
         store.SetEnabled(true);
         store.SetPassword("工地-A1 密碼");
         store.SetComputerKind(kind);
-        store.SetAllowNewPairing(openPairing);
+        if (openPairing) store.OpenPairing();
         return store;
     }
 

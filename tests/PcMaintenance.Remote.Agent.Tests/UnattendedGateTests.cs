@@ -82,6 +82,35 @@ public class UnattendedGateTests
     }
 
     [Fact]
+    public async Task Unpaired_attempts_do_not_count_towards_the_lockout()
+    {
+        // 沒配對、也沒開放配對的電腦不驗密碼，所以再怎麼試也不能把正常使用的人鎖在外面。
+        var h = new Harness();
+        h.Authority.Next = new UnattendedDecision(UnattendedResult.NotPaired);
+        string? notice = null;
+        h.Gate.Notice += n => notice = n;
+
+        for (int i = 0; i < ConnectionGate.MaxFailedAttempts * 2; i++)
+            Assert.False((await h.TryUnattended()).Accept);
+        Assert.Null(notice);
+
+        h.Authority.Next = new UnattendedDecision(UnattendedResult.Accepted);
+        Assert.True((await h.TryUnattended()).Accept);
+    }
+
+    [Fact]
+    public async Task A_pairing_request_is_rejected_with_what_to_do_next()
+    {
+        var h = new Harness();
+        h.Authority.Next = new UnattendedDecision(UnattendedResult.PairingRequested);
+        var decision = await h.TryUnattended();
+
+        Assert.False(decision.Accept);
+        Assert.Contains("核准", decision.Reason);
+        Assert.Empty(h.Asked); // 不會跳出「允許」視窗
+    }
+
+    [Fact]
     public async Task Bad_signature_is_rejected()
     {
         var h = new Harness();
@@ -136,39 +165,37 @@ public class UnattendedGateTests
     [Fact]
     public async Task With_a_real_store_a_paired_controller_connects_and_an_unknown_one_does_not()
     {
-        string path = Path.Combine(Path.GetTempPath(), "pcm-gate-" + Guid.NewGuid().ToString("N") + ".json");
-        try
+        const string fixedPw = "工地-A1-密碼";
+        using var folder = new UnattendedTestFolder();
+        var store = new UnattendedStore(folder.ConfigPath);
+        store.SetEnabled(true);
+        store.SetPassword(fixedPw);
+        store.OpenPairing();
+        var gate = new ConnectionGate((_, _) => Task.FromResult(true), new ManualTime(), store);
+
+        using var known = ControllerIdentity.Create();
+        using var stranger = ControllerIdentity.Create();
+
+        DirectAuthRequest Req(ControllerIdentity id, string pw) => new()
         {
-            var store = new UnattendedStore(path);
-            store.SetEnabled(true);
-            store.SetPassword("工地-A1");
-            store.SetAllowNewPairing(true);
-            var gate = new ConnectionGate((_, _) => Task.FromResult(true), new ManualTime(), store);
+            AdminName = "資訊人員",
+            UnattendedPassword = pw,
+            ControllerPublicKey = id.PublicKey,
+            ControllerSignature = id.SignChannel(Binding),
+        };
 
-            using var known = ControllerIdentity.Create();
-            using var stranger = ControllerIdentity.Create();
+        // 已知控制端在開放配對時連上並被登錄
+        var ok = await gate.DecideAsync(Req(known, fixedPw), "123456", "192.168.1.9", () => Task.CompletedTask, CancellationToken.None, Binding);
+        Assert.True(ok.Accept);
 
-            DirectAuthRequest Req(ControllerIdentity id, string pw) => new()
-            {
-                AdminName = "資訊人員",
-                UnattendedPassword = pw,
-                ControllerPublicKey = id.PublicKey,
-                ControllerSignature = id.SignChannel(Binding),
-            };
+        // 關閉配對後，陌生控制端即使密碼對也連不上
+        store.ClosePairing();
+        var no = await gate.DecideAsync(Req(stranger, fixedPw), "123456", "192.168.1.9", () => Task.CompletedTask, CancellationToken.None, Binding);
+        Assert.False(no.Accept);
+        Assert.Contains("配對", no.Reason);
 
-            // 已知控制端在開放配對時連上並被登錄
-            var ok = await gate.DecideAsync(Req(known, "工地-A1"), "123456", "192.168.1.9", () => Task.CompletedTask, CancellationToken.None, Binding);
-            Assert.True(ok.Accept);
-
-            // 關閉配對後，陌生控制端即使密碼對也連不上
-            store.SetAllowNewPairing(false);
-            var no = await gate.DecideAsync(Req(stranger, "工地-A1"), "123456", "192.168.1.9", () => Task.CompletedTask, CancellationToken.None, Binding);
-            Assert.False(no.Accept);
-
-            // 密碼錯的已知控制端也連不上
-            var wrong = await gate.DecideAsync(Req(known, "錯的"), "123456", "192.168.1.9", () => Task.CompletedTask, CancellationToken.None, Binding);
-            Assert.False(wrong.Accept);
-        }
-        finally { File.Delete(path); }
+        // 密碼錯的已知控制端也連不上
+        var wrong = await gate.DecideAsync(Req(known, "錯的"), "123456", "192.168.1.9", () => Task.CompletedTask, CancellationToken.None, Binding);
+        Assert.False(wrong.Accept);
     }
 }

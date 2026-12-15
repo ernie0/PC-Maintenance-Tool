@@ -3,6 +3,7 @@ using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Threading;
 using PcMaintenance.Remote.Agent.Session;
 using PcMaintenance.Remote.Core.Discovery;
 
@@ -50,11 +51,24 @@ public partial class MainWindow : Window
 
         if (startup.Minimized) WindowState = WindowState.Minimized;
 
+        // 無人值守狀態會自己變（開放配對時間到、系統管理員在另一個視窗改了設定、有新的配對要求），定時更新那一行字。
+        var unattendedRefresh = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
+        unattendedRefresh.Tick += (_, _) =>
+        {
+            if (WindowState != WindowState.Minimized) ShowUnattendedStatus();
+        };
+        Activated += (_, _) => ShowUnattendedStatus();
+
         // 網路有變化（例如 VPN 連上、換 Wi-Fi）就重新列出位址。
         NetworkChange.NetworkAddressChanged += OnNetworkAddressChanged;
-        Loaded += (_, _) => StartServices();
+        Loaded += (_, _) =>
+        {
+            StartServices();
+            unattendedRefresh.Start();
+        };
         Closing += (_, _) =>
         {
+            unattendedRefresh.Stop();
             NetworkChange.NetworkAddressChanged -= OnNetworkAddressChanged;
             StopServices();
         };
@@ -174,15 +188,26 @@ public partial class MainWindow : Window
     private void ShowUnattendedStatus()
     {
         UnattendedConfig config = _unattended.Current;
+        if (_unattended.Access == UnattendedAccess.Untrusted)
+        {
+            UnattendedStatus.Text = "未採用：設定檔不是系統管理員或你的帳號建立的。請按「設定」查看。";
+            return;
+        }
+
+        string locked = _unattended.Locked ? "・設定已鎖定" : "";
         if (!config.Ready)
         {
-            UnattendedStatus.Text = "未開啟。開啟後，已配對的電腦不用你按允許也能連入。";
+            UnattendedStatus.Text = "未開啟。開啟後，已配對的電腦不用你按允許也能連入。" + (locked.Length > 0 ? "（設定已鎖定）" : "");
             return;
         }
 
         string kind = config.ComputerKind == ComputerKind.Unmanned ? "無人工地電腦（不顯示提示）" : "員工電腦（被連時顯示提示）";
-        string pairing = config.AllowNewPairing ? "；開放配對中" : "";
-        UnattendedStatus.Text = $"已開啟・{kind}・已配對 {config.Paired.Count} 台{pairing}";
+        string pairing = config.IsPairingOpen(DateTimeOffset.UtcNow)
+            ? $"・開放配對到 {config.PairingOpenUntil!.Value.ToLocalTime():HH:mm}"
+            : "";
+        int waiting = _unattended.PendingPairings().Count;
+        string pending = waiting > 0 ? $"・{waiting} 台等待核准" : "";
+        UnattendedStatus.Text = $"已開啟・{kind}・已配對 {config.Paired.Count} 台{locked}{pairing}{pending}";
     }
 
     private void OnUnattendedSettingsClick(object sender, RoutedEventArgs e)

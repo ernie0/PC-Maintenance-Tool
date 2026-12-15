@@ -62,11 +62,16 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="固定密碼" VerticalAlignment="Center" Style="{StaticResource SubtleText}" Margin="0,0,8,0" />
-                        <TextBox Grid.Column="1" Text="{Binding UnattendedPassword, UpdateSourceTrigger=PropertyChanged}"
-                                 VerticalContentAlignment="Center" AutomationProperties.Name="固定密碼" />
+                        <!-- 固定密碼可以重複使用，畫面上不顯示內容（螢幕分享、旁人經過時不外流）。 -->
+                        <PasswordBox x:Name="FixedPasswordBox" Grid.Column="1" PasswordChanged="OnFixedPasswordChanged"
+                                     AutomationProperties.Name="固定密碼" />
                     </Grid>
                     <TextBlock Style="{StaticResource SubtleText}" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"
-                               Text="需要對方電腦先在被控端的「無人值守設定」開啟、設定同一組固定密碼，並在第一次連線時開放配對。之後輸入代碼與固定密碼按「連線」即可，不需要對方在場操作。" />
+                               Text="需要對方電腦先在被控端的「無人值守連線設定」開啟、設定固定密碼，並在第一次連線前按「開放配對」（15 分鐘內有效）。配對過後輸入代碼與固定密碼按「連線」即可，不需要對方在場操作。" />
+                    <TextBlock Style="{StaticResource SubtleText}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap">
+                        <Run Text="這台電腦的識別碼：" /><Run Text="{Binding ControllerId, Mode=OneWay}" FontWeight="SemiBold"
+                             Foreground="{StaticResource TextBrush}" /><Run Text="　對方的設定由系統管理員鎖定時，核准配對前請對方核對這組識別碼。" />
+                    </TextBlock>
                 </StackPanel>
 
                 <CheckBox Content="進階：直接填 IP、經伺服器連線" IsChecked="{Binding ShowAdvanced}" Margin="0,12,0,0"

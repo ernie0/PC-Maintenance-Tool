@@ -29,6 +29,16 @@ public static class SessionBinding
         Convert.ToHexString(SHA256.HashData(adminPublicKey));
 
     /// <summary>
+    /// 給人核對用的短識別碼（指紋前 12 碼，XXXX-XXXX-XXXX）。兩邊畫面各顯示一次，方便確認是不是同一台；
+    /// 只供人辨認，程式比對身分一律用完整指紋。
+    /// </summary>
+    public static string ShortId(string fingerprint)
+    {
+        string hex = fingerprint.ToUpperInvariant();
+        return hex.Length >= 12 ? $"{hex[..4]}-{hex[4..8]}-{hex[8..12]}" : hex;
+    }
+
+    /// <summary>
     /// 無人值守用：控制端用身分私鑰簽這條連線的通道綁定值（見 <see cref="SessionKeys.ChannelBinding"/>）。
     /// 加一段固定前綴做網域分隔，和 <see cref="Sign"/> 的用途區分開，簽章不會互相挪用。
     /// </summary>
