@@ -2,6 +2,8 @@ using System.Diagnostics;
 using System.Net;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.IO;
+using PcMaintenance.Remote.Agent.SecureDesktop;
 using PcMaintenance.Remote.Agent.Session;
 using PcMaintenance.Remote.Core.Discovery;
 
@@ -46,11 +48,27 @@ public sealed record AgentStartup
 
 public partial class App : Application
 {
+    /// <summary>被控端系統服務啟動安全桌面程式時帶的參數。</summary>
+    public const string SecureDesktopHelperArgument = "--secure-desktop-helper";
+
     private Mutex? _singleInstance;
 
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+
+        // 安全桌面程式：由被控端系統服務以系統帳號啟動，沒有視窗、不連網路，只服務同一個工作階段裡的被控端。
+        // 不是系統帳號就直接結束（一般權限打不開安全桌面，也不該占用通道名稱）。
+        if (e.Args.Contains(SecureDesktopHelperArgument))
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            if (!SecureDesktopHelper.RunningAsSystem) { Shutdown(2); return; }
+            var store = new UnattendedStore(Path.Combine(WindowsUnattendedProtection.DefaultDirectory, "unattended.json"));
+            var helper = new SecureDesktopHelper(new StorePairedControllers(store));
+            Task.Run(() => helper.RunAsync(CancellationToken.None))
+                .ContinueWith(_ => Dispatcher.BeginInvoke(() => Shutdown()), TaskScheduler.Default);
+            return;
+        }
 
         // 「以系統管理員身分開啟設定」另開的程序：只開無人值守設定視窗，不啟動連線服務，
         // 也不占用「只開一個」的名額（一般權限的被控端通常正開著）。

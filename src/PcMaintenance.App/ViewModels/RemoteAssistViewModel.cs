@@ -24,6 +24,8 @@ public sealed partial class RemoteAssistViewModel : PageViewModel
     public RemoteAssistViewModel(AppServices services) => _services = services;
 
     private readonly AppServices _services;
+    private readonly WakeBook _wakeBook = new();
+    private string? _currentHost; // 目前直連的位址（經伺服器時為 null），記到網路喚醒通訊錄
     private static bool _mediaFoundationStarted;
     private static readonly TimeSpan FindByCodeTimeout = TimeSpan.FromSeconds(2.5);
     private static readonly TimeSpan ListTimeout = TimeSpan.FromSeconds(2);
@@ -108,6 +110,7 @@ public sealed partial class RemoteAssistViewModel : PageViewModel
         if (!TryServerUri(out var uri)) { Status = "伺服器網址格式錯誤"; return; }
         if (SelectedAgent is null) { Status = "請先選一台線上電腦"; return; }
         var agent = SelectedAgent;
+        _currentHost = null;
         Start(client => client.RunViaServerAsync(uri, agent.AgentId, AdminName.Trim(), ct: _cts!.Token));
     }
 
@@ -181,6 +184,7 @@ public sealed partial class RemoteAssistViewModel : PageViewModel
     private void StartDirect(string host, int port, string password, string targetName)
     {
         _resumeTicket = null;
+        _currentHost = host;
         string admin = AdminName.Trim();
         bool unattended = UnattendedMode;
         string fixedPassword = UnattendedPassword;
@@ -204,6 +208,28 @@ public sealed partial class RemoteAssistViewModel : PageViewModel
                     : new DirectAuthRequest { AdminName = admin, Password = password };
             return client.RunAsync(host, port, _cts!.Token, auth, identity);
         });
+    }
+
+    /// <summary>
+    /// 網路喚醒：用上方的代碼（或進階的 IP）找連過的電腦，對區網廣播喚醒封包。
+    /// 要連過一次才有對方的網路卡位址；對方的 BIOS 與網路卡要開啟網路喚醒、而且要在同一個區網。
+    /// </summary>
+    [RelayCommand]
+    private async Task WakeAsync()
+    {
+        var entry = _wakeBook.Find(ConnectCode, ShowAdvanced ? DirectHost : null);
+        if (entry is null)
+        {
+            Status = "這台電腦還沒連過，沒有它的網路卡位址。請在它開機時先連線一次，之後就能從這裡喚醒。";
+            return;
+        }
+        int sent;
+        try { sent = await WakeOnLan.SendAsync(entry.MacAddresses); }
+        catch (Exception ex) { Status = "喚醒封包送不出去：" + ex.Message; return; }
+        string name = string.IsNullOrEmpty(entry.Name) ? "對方電腦" : entry.Name;
+        Status = sent == 0
+            ? "喚醒封包送不出去：這台電腦目前沒有可用的網路。"
+            : $"已送出喚醒封包給 {name}。對方大約 30 秒到 1 分鐘開機，之後再按「連線」。（要在同一個區網，對方的 BIOS 與網路卡也要開啟網路喚醒）";
     }
 
     private static string DigitsOnly(string? text) => new((text ?? "").Where(char.IsAsciiDigit).ToArray());
@@ -238,7 +264,13 @@ public sealed partial class RemoteAssistViewModel : PageViewModel
         DateTime? lostAt = null; // 連上過、這次斷線開始的時間
         while (!ct.IsCancellationRequested)
         {
-            var client = new ViewerClient();
+            var client = new ViewerClient
+            {
+                // 對方出現 UAC、鎖定畫面時，用這台的身分回覆對方安全桌面程式的題目（對方已鎖定的已配對清單有這台才有用）
+                SecureDesktopIdentity = Identity,
+            };
+            string? host = _currentHost;
+            client.AgentInfoReceived += info => _wakeBook.Remember(info, host);
             bool gotCode = false;
             client.VerificationCodeReady += code => { gotCode = true; Ui(() => VerificationCode = code); };
             client.MonitorListReceived += list => Ui(() =>

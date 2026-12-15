@@ -2,8 +2,9 @@
 // 工作：持續確保使用中的互動桌面工作階段裡有一個 RemoteAssistAgent.exe 在跑（最小化啟動），
 //       登入／切換使用者後自動把被控端重新丟進新的工作階段。使用者手動開著的被控端會被尊重、不重複啟動。
 // 用途：無人電腦開機後即可被無人值守連入、跨工作階段不中斷。
-// 限制：尚無使用者登入的登入畫面、鎖定畫面與 UAC 安全桌面，受 OS 權限限制，這個服務不保證看得到，
-//       需以 SYSTEM 實機登入測試，本機單工作階段無法驗證。
+// 安全桌面：另外以系統帳號在同一工作階段帶起「安全桌面程式」（RemoteAssistAgent.exe --secure-desktop-helper），
+//       讓已授權的控制端看得到、操作得了 UAC 與鎖定畫面（授權規則見該程式）；並替它送出 Ctrl+Alt+Del。
+//       被控端本身仍以登入者權限執行。尚無使用者登入的登入畫面不支援（沒有被控端在跑）。
 // CLI：--install / --uninstall（需系統管理員）、--console（前景除錯跑）。
 using System.Diagnostics;
 using System.ServiceProcess;
@@ -31,6 +32,7 @@ string mode = args.Length > 0 ? args[0].ToLowerInvariant() : "";
 switch (mode)
 {
     case "--install":
+        SasPolicy.Enable();
         Run("sc.exe", $"create {ServiceName} binPath= \"{svcExe}\" start= auto DisplayName= \"{DisplayName}\"");
         Run("sc.exe", $"description {ServiceName} \"遠端協助被控端：開機即在背景待命，讓已配對的電腦可無人值守連入。\"");
         Run("sc.exe", $"start {ServiceName}");
@@ -38,6 +40,7 @@ switch (mode)
     case "--uninstall":
         Run("sc.exe", $"stop {ServiceName}");
         Run("sc.exe", $"delete {ServiceName}");
+        SasPolicy.Restore();
         return 0;
     case "--console":
         using (var cts = new CancellationTokenSource())
@@ -45,6 +48,7 @@ switch (mode)
             Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
             var sup = new Supervisor(agentPath);
             sup.Start();
+            using var sas = SasListener.TryStart();
             Console.WriteLine($"[console] 監督中，agent={agentPath}。Ctrl+C 結束。");
             try { Task.Delay(Timeout.Infinite, cts.Token).Wait(); } catch { }
             sup.Stop();
@@ -73,6 +77,7 @@ internal sealed class Supervisor
     private readonly object _lock = new();
     private CancellationTokenSource? _cts;
     private Task? _loop;
+    private int _helperPid = -1;
 
     public Supervisor(string agentPath)
     {
@@ -90,6 +95,7 @@ internal sealed class Supervisor
     {
         try { _cts?.Cancel(); } catch { }
         try { _loop?.Wait(3000); } catch { }
+        lock (_lock) { SessionLauncher.KillQuietly(_helperPid); _helperPid = -1; }
     }
 
     /// <summary>工作階段變更（登入／解鎖／切換）時，下一輪會重新把被控端丟進新的使用中工作階段。</summary>
@@ -110,9 +116,31 @@ internal sealed class Supervisor
         {
             int active = SessionLauncher.ActiveConsoleSessionId();
             if (active < 0) return; // 沒有使用中的主控台工作階段（例如沒人登入）
+            if (!SessionLauncher.TryGetActiveUserToken(out IntPtr userToken)) return; // 登入畫面：還沒有人登入
+            SessionLauncher.CloseTokenQuietly(userToken);
+            EnsureHelper(active);
             if (AgentRunningIn(active)) return; // 已經有被控端在跑（可能是使用者自己開的），不重複啟動
             SessionLauncher.LaunchInActiveSession(_agentPath, "--minimized");
         }
+    }
+
+    /// <summary>使用中的工作階段裡要有一個安全桌面程式（系統帳號）；換了工作階段或它結束了就重開。</summary>
+    private void EnsureHelper(int session)
+    {
+        if (_helperPid > 0)
+        {
+            try
+            {
+                using var p = Process.GetProcessById(_helperPid);
+                if (!p.HasExited && p.SessionId == session) return;
+            }
+            catch (ArgumentException) { /* 已結束 */ }
+            catch (InvalidOperationException) { }
+            SessionLauncher.KillQuietly(_helperPid);
+            _helperPid = -1;
+        }
+        try { _helperPid = SessionLauncher.LaunchAsSystemInSession(_agentPath, "--secure-desktop-helper", session); }
+        catch (System.ComponentModel.Win32Exception) { _helperPid = -1; } // 不是以系統帳號執行（例如 --console 除錯），略過
     }
 
     private bool AgentRunningIn(int sessionId)
@@ -132,6 +160,7 @@ internal sealed class Supervisor
 internal sealed class AgentService : ServiceBase
 {
     private readonly Supervisor _sup;
+    private SasListener? _sas;
 
     public AgentService(string name, string agentPath)
     {
@@ -141,9 +170,14 @@ internal sealed class AgentService : ServiceBase
         _sup = new Supervisor(agentPath);
     }
 
-    protected override void OnStart(string[] args) => _sup.Start();
-    protected override void OnStop() => _sup.Stop();
-    protected override void OnShutdown() => _sup.Stop();
+    protected override void OnStart(string[] args)
+    {
+        _sas = SasListener.TryStart();
+        _sup.Start();
+    }
+
+    protected override void OnStop() { _sup.Stop(); _sas?.Dispose(); }
+    protected override void OnShutdown() { _sup.Stop(); _sas?.Dispose(); }
 
     protected override void OnSessionChange(SessionChangeDescription change)
     {

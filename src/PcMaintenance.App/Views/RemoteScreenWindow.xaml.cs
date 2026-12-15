@@ -91,6 +91,8 @@ public partial class RemoteScreenWindow : Window
         _client.FrameRendered += OnFrame;
         _client.ClipboardReceived += OnClipboardReceived;
         _client.StatsReceived += OnStats;
+        _client.SecureDesktopStateChanged += OnSecureDesktopState;
+        _secureState = SecureDesktopState.Normal;
         _lastBytes = client.ReceivedVideoBytes;
         _lastFrames = client.DecodedFrames;
         _stats = null;
@@ -106,12 +108,14 @@ public partial class RemoteScreenWindow : Window
             _client.FrameRendered -= OnFrame;
             _client.ClipboardReceived -= OnClipboardReceived;
             _client.StatsReceived -= OnStats;
+            _client.SecureDesktopStateChanged -= OnSecureDesktopState;
         }
         _client = null;
         _qualityTimer.Stop();
         QualityText.Text = "";
         ReducedBadge.Visibility = Visibility.Collapsed;
         BlockedNotice.Visibility = Visibility.Collapsed;
+        SecureBadge.Visibility = Visibility.Collapsed;
         _heldKeys.Clear(); // 斷線時被控端會自己把按著的鍵放開
         _heldButtons.Clear();
         Interlocked.Exchange(ref _pendingFrame, null)?.Recycle();
@@ -241,6 +245,34 @@ public partial class RemoteScreenWindow : Window
 
     private void OnStats(StreamStats stats) => Dispatcher.BeginInvoke(() => { _stats = stats; _statsAt = DateTime.UtcNow; });
 
+    // ---- 安全桌面（UAC、鎖定畫面）----
+
+    private SecureDesktopState _secureState = SecureDesktopState.Normal;
+
+    private void OnSecureDesktopState(SecureDesktopState state) => Dispatcher.BeginInvoke(() => { _secureState = state; UpdateQuality(); });
+
+    /// <summary>畫面看不到時，依對方回報的原因說明怎麼辦。</summary>
+    internal static string BlockedReasonText(SecureDesktopState state) => state switch
+    {
+        SecureDesktopState.NotLocked =>
+            "對方出現了權限確認視窗（UAC）或鎖定畫面。對方的無人值守設定沒有由系統管理員鎖定，所以不開放遠端操作這些畫面；請對方在電腦前處理，處理完畫面會自動恢復。",
+        SecureDesktopState.NotPaired =>
+            "對方出現了權限確認視窗（UAC）或鎖定畫面。這台電腦不在對方（系統管理員鎖定的）已配對清單裡，所以不開放遠端操作這些畫面；請對方在電腦前處理，或請系統管理員核准這台電腦。",
+        SecureDesktopState.NotDirect =>
+            "對方出現了權限確認視窗（UAC）或鎖定畫面。要用區網或 VPN 直接連到對方，才能遠端操作這些畫面（經伺服器轉送、或經路由器轉接的連線不支援）；請對方在電腦前處理。",
+        SecureDesktopState.Unavailable =>
+            "對方出現了權限確認視窗（UAC）或鎖定畫面，正在確認這邊能不能遠端操作…",
+        _ =>
+            "對方可能出現了權限確認視窗（UAC）、鎖定畫面或登入畫面，這些畫面無法遠端看到或操作。請對方在電腦前處理，處理完畫面會自動恢復，連線不會中斷。"
+            + "（對方安裝被控端服務、由系統管理員鎖定無人值守設定並配對這台電腦後，就能遠端操作這些畫面。）",
+    };
+
+    private void OnCtrlAltDelClick(object sender, RoutedEventArgs e)
+    {
+        if (_client is { } client) _ = client.SendCtrlAltDelAsync();
+        Screen.Focus();
+    }
+
     private void UpdateQuality()
     {
         if (_client is not { } client) return;
@@ -261,6 +293,8 @@ public partial class RemoteScreenWindow : Window
         QualityText.Text = string.Join("　", parts);
         ReducedBadge.Visibility = fresh && !blocked && _stats!.Value.Reduced ? Visibility.Visible : Visibility.Collapsed;
         BlockedNotice.Visibility = blocked ? Visibility.Visible : Visibility.Collapsed;
+        if (blocked) BlockedReason.Text = BlockedReasonText(_secureState);
+        SecureBadge.Visibility = !blocked && _secureState == SecureDesktopState.Controllable ? Visibility.Visible : Visibility.Collapsed;
     }
 
     // ---- 全螢幕 ----

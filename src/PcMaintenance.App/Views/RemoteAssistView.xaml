@@ -30,6 +30,9 @@
                              FontSize="16" VerticalContentAlignment="Center" AutomationProperties.Name="密碼" />
                     <Button Grid.Column="4" Content="連線" Style="{StaticResource PrimaryButton}" MinWidth="88" IsDefault="True"
                             Command="{Binding ConnectByCodeCommand}" Margin="12,0,0,0" />
+                    <Button Grid.Column="5" Content="喚醒" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left"
+                            Command="{Binding WakeCommand}" Margin="8,0,0,0"
+                            ToolTip="對方關機或睡眠時送出網路喚醒（只要輸入代碼）。要連過一次、在同一個區網，對方的 BIOS 與網路卡也要開啟網路喚醒" />
                 </Grid>
                 <Grid Margin="0,10,0,0">
                     <Grid.ColumnDefinitions>
