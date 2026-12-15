@@ -381,7 +381,7 @@ public sealed class UnattendedStore : IUnattendedAuthority
     }
 
     /// <summary>當責紀錄預設和設定檔放同一層、以設定檔名衍生（unattended.json → unattended-access.log）。</summary>
-    private static string DefaultAuditPath(string configPath)
+    public static string DefaultAuditPath(string configPath)
     {
         string full = Path.GetFullPath(configPath);
         string dir = Path.GetDirectoryName(full) ?? ".";

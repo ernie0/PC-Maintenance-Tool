@@ -252,6 +252,20 @@ public sealed class WindowsUnattendedProtection : IUnattendedProtection
         EnsureAppendOnlyAudit(auditPath);
     }
 
+    /// <summary>
+    /// 鎖定後紀錄檔只有系統管理員改得動，被控端（一般權限）只能附加，滿了就不再記。
+    /// 由系統服務（系統帳號）定時呼叫：設定已鎖定、紀錄檔超過整理門檻時，只留最後一段並重新套上「Users 只能附加」。
+    /// 傳回有沒有整理；沒有權限、沒鎖定或還不夠大都不做。
+    /// </summary>
+    public bool MaintainLockedAudit(string configPath, string auditPath)
+    {
+        if (!IsElevated || !Manages(configPath) || Classify(configPath) != ConfigTrust.Administrators) return false;
+        var file = new FileInfo(auditPath);
+        if (!file.Exists || file.Length <= AuditTrimThreshold) return false;
+        EnsureAppendOnlyAudit(auditPath);
+        return true;
+    }
+
     public void Seal(string filePath)
     {
         if (!CanLock(filePath))

@@ -11,6 +11,7 @@
 using System.Diagnostics;
 using System.ServiceProcess;
 using Microsoft.Win32;
+using PcMaintenance.Remote.Agent.Session;
 using PcMaintenance.Remote.AgentSvc;
 
 const string ServiceName = "PcMaintRemoteAssistSvc";
@@ -124,11 +125,26 @@ internal sealed class Supervisor
     /// <summary>工作階段變更（登入／解鎖／切換）時，下一輪會重新把被控端丟進新的使用中工作階段。</summary>
     public void OnSessionChanged() { /* 迴圈每 3 秒會自行偵測使用中工作階段並補上，不需額外動作 */ }
 
+    // 鎖定後的連線紀錄只有系統管理員整理得了；服務每小時看一次，太大就只留最後一段（啟動 1 分鐘後先看第一次）。
+    private static readonly TimeSpan AuditCheckInterval = TimeSpan.FromHours(1);
+    private DateTime _nextAuditCheck = DateTime.UtcNow.AddMinutes(1);
+
+    private static void MaintainAudit()
+    {
+        string config = Path.Combine(WindowsUnattendedProtection.DefaultDirectory, "unattended.json");
+        new WindowsUnattendedProtection().MaintainLockedAudit(config, UnattendedStore.DefaultAuditPath(config));
+    }
+
     private async Task LoopAsync(CancellationToken ct)
     {
         while (!ct.IsCancellationRequested)
         {
             try { EnsureRunning(); } catch { /* 下一輪重試 */ }
+            if (DateTime.UtcNow >= _nextAuditCheck)
+            {
+                _nextAuditCheck = DateTime.UtcNow + AuditCheckInterval;
+                try { MaintainAudit(); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) { }
+            }
             try { await Task.Delay(3000, ct); } catch { break; }
         }
     }
