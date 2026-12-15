@@ -22,6 +22,7 @@ public static class FolderPackage
     {
         if (!CanPackage(folder)) throw new ArgumentException("只能傳一般資料夾", nameof(folder));
         string full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+        RemoveLeftovers();
         string dir = Path.Combine(Root, Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         string zip = Path.Combine(dir, Path.GetFileName(full) + ".zip");
@@ -36,6 +37,19 @@ public static class FolderPackage
             Delete(zip);
             throw;
         }
+    }
+
+    /// <summary>程式在傳送中被關掉時留下的暫存檔：超過一天的就清掉。</summary>
+    private static void RemoveLeftovers()
+    {
+        try
+        {
+            if (!Directory.Exists(Root)) return;
+            foreach (var dir in new DirectoryInfo(Root).EnumerateDirectories())
+                if (dir.CreationTimeUtc < DateTime.UtcNow.AddDays(-1))
+                    try { dir.Delete(recursive: true); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
     /// <summary>刪掉 <see cref="CreateZip"/> 做的暫存檔與它所在的暫存資料夾；刪不掉就留給系統清暫存。</summary>
