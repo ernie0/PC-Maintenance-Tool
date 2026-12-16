@@ -14,6 +14,10 @@ public enum ChangeKind
     ShortcutRecycled,
     SettingChanged,
     StoreAppRemoved,
+    /// <summary>Mac 版：停用或啟用 LaunchAgent／LaunchDaemon（launchctl disable／enable）。</summary>
+    MacLaunchItem,
+    /// <summary>Mac 版：移除「登入時開啟」的 App。</summary>
+    MacLoginItem,
 }
 
 /// <summary>One change made to the system, with everything needed to undo it.</summary>

@@ -1,0 +1,76 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="PcMaintenance.Mac.Views.UninstallView">
+  <Grid>
+    <DockPanel>
+      <Grid DockPanel.Dock="Top" ColumnDefinitions="260,Auto,Auto,Auto,Auto" Margin="0,0,0,10">
+        <TextBox Text="{Binding Search}" Watermark="搜尋 App 名稱" VerticalContentAlignment="Center" />
+        <ComboBox Grid.Column="1" ItemsSource="{Binding SortOptions}" SelectedIndex="{Binding SortIndex}" Margin="10,0,0,0" MinWidth="130" VerticalAlignment="Stretch" />
+        <Button Grid.Column="2" Classes="primary" Content="解除安裝…" Margin="10,0,0,0" Command="{Binding AskUninstallCommand}" />
+        <Button Grid.Column="3" Classes="secondary" Content="在 Finder 中顯示" Margin="10,0,0,0" Command="{Binding RevealCommand}" />
+        <Button Grid.Column="4" Classes="secondary" Content="重新整理" Margin="10,0,0,0" Command="{Binding RefreshCommand}" />
+      </Grid>
+      <TextBlock DockPanel.Dock="Top" Text="{Binding Status}" Classes="subtle" TextWrapping="Wrap" Margin="0,0,0,10" />
+      <Border Classes="card" Padding="0">
+        <DockPanel>
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="*,120,130" Margin="18,10,18,8">
+            <TextBlock Text="App" Classes="subtle" FontSize="13" />
+            <TextBlock Grid.Column="1" Text="大小" Classes="subtle" FontSize="13" HorizontalAlignment="Right" />
+            <TextBlock Grid.Column="2" Text="最後使用" Classes="subtle" FontSize="13" HorizontalAlignment="Right" />
+          </Grid>
+          <ListBox ItemsSource="{Binding Apps}" SelectedItem="{Binding Selected}" Background="Transparent">
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <Grid ColumnDefinitions="*,120,130" Margin="6,2">
+                  <StackPanel Spacing="1">
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Detail}" Classes="subtle" FontSize="12" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="1" Text="{Binding SizeText}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="2" Text="{Binding LastUsedText}" Classes="subtle" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </DockPanel>
+      </Border>
+    </DockPanel>
+
+    <!-- 確認 -->
+    <Border IsVisible="{Binding IsConfirming}" Background="#66000000">
+      <Border Classes="card" Width="640" MaxHeight="600" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="24,20">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Top" Spacing="10" Margin="0,0,0,12">
+            <TextBlock Text="{Binding ConfirmTitle}" Classes="section" />
+            <TextBlock Text="{Binding ConfirmText}" TextWrapping="Wrap" />
+            <Border IsVisible="{Binding ConfirmWarning, Converter={x:Static ObjectConverters.IsNotNull}}" Background="{StaticResource WarningSoftBrush}"
+                    BorderBrush="{StaticResource WarningLineBrush}" BorderThickness="1" CornerRadius="8" Padding="12,8">
+              <TextBlock Text="{Binding ConfirmWarning}" Foreground="{StaticResource WarningTextBrush}" TextWrapping="Wrap" />
+            </Border>
+          </StackPanel>
+          <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" Margin="0,14,0,0">
+            <Button Classes="secondary" Content="重新檢查" Command="{Binding RecheckCommand}" IsVisible="{Binding !CanConfirm}" />
+            <Button Classes="secondary" Content="取消" Command="{Binding CancelUninstallCommand}" />
+            <Button Classes="danger" Content="移到垃圾桶" Command="{Binding RemoveCommand}" IsEnabled="{Binding CanConfirm}" />
+          </StackPanel>
+          <ScrollViewer>
+            <ItemsControl ItemsSource="{Binding Leftovers}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Grid ColumnDefinitions="Auto,*,80" Margin="0,3">
+                    <CheckBox IsChecked="{Binding IsSelected}" VerticalAlignment="Top" />
+                    <StackPanel Grid.Column="1" Spacing="1" Margin="4,0,0,0">
+                      <TextBlock Text="{Binding Reason}" />
+                      <TextBlock Text="{Binding ShownPath}" Classes="subtle" FontSize="12" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding ShownPath}" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="2" Text="{Binding SizeText}" HorizontalAlignment="Right" VerticalAlignment="Top" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </Border>
+  </Grid>
+</UserControl>

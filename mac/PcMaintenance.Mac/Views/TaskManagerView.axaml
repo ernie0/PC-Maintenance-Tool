@@ -1,0 +1,112 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="PcMaintenance.Mac.Views.TaskManagerView">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.big">
+      <Setter Property="FontSize" Value="26" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+  </UserControl.Styles>
+  <Grid>
+    <TabControl Padding="0,10,0,0">
+      <TabItem Header="App 與程式" FontSize="15">
+        <DockPanel>
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="240,Auto,Auto,*,Auto" Margin="0,0,0,10">
+            <TextBox Text="{Binding Search}" Watermark="搜尋名稱" VerticalContentAlignment="Center" />
+            <ComboBox Grid.Column="1" ItemsSource="{Binding SortOptions}" SelectedIndex="{Binding SortIndex}" Margin="10,0,0,0" MinWidth="130" VerticalAlignment="Stretch" />
+            <CheckBox Grid.Column="2" Content="只看我的" IsChecked="{Binding OnlyMine}" Margin="14,0,0,0" />
+            <Button Grid.Column="4" Classes="danger" Content="結束…" Command="{Binding AskEndSelectedCommand}" />
+          </Grid>
+          <TextBlock DockPanel.Dock="Top" Text="{Binding Status}" Classes="subtle" TextWrapping="Wrap" Margin="0,0,0,4" />
+          <TextBlock DockPanel.Dock="Top" Text="{Binding Notice}" IsVisible="{Binding Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                     Foreground="{StaticResource AccentHoverBrush}" TextWrapping="Wrap" Margin="0,0,0,4" />
+          <Border DockPanel.Dock="Top" Height="6" />
+          <Border Classes="card" Padding="0">
+            <DockPanel>
+              <Grid DockPanel.Dock="Top" ColumnDefinitions="*,110,90,110" Margin="18,10,18,8">
+                <TextBlock Text="名稱" Classes="subtle" FontSize="13" />
+                <TextBlock Grid.Column="1" Text="類型" Classes="subtle" FontSize="13" />
+                <TextBlock Grid.Column="2" Text="CPU" Classes="subtle" FontSize="13" HorizontalAlignment="Right" />
+                <TextBlock Grid.Column="3" Text="記憶體" Classes="subtle" FontSize="13" HorizontalAlignment="Right" />
+              </Grid>
+              <ListBox ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" Background="Transparent">
+                <ListBox.ItemTemplate>
+                  <DataTemplate>
+                    <Grid ColumnDefinitions="*,110,90,110" Margin="6,0">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding CountText}" Classes="subtle" FontSize="12" VerticalAlignment="Center" />
+                      </StackPanel>
+                      <TextBlock Grid.Column="1" Text="{Binding KindText}" Classes="subtle" FontSize="13" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="2" Text="{Binding CpuText}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="3" Text="{Binding MemoryText}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </Grid>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </DockPanel>
+          </Border>
+        </DockPanel>
+      </TabItem>
+
+      <TabItem Header="效能" FontSize="15">
+        <ScrollViewer>
+          <WrapPanel ItemWidth="438">
+            <Border Classes="card" Margin="0,0,14,14">
+              <StackPanel Spacing="6">
+                <TextBlock Text="CPU" Classes="section" />
+                <TextBlock Text="{Binding CpuText}" Classes="big" />
+                <TextBlock Text="{Binding CpuDetail}" Classes="subtle" FontSize="13" />
+                <Border Background="{StaticResource SurfaceAltBrush}" CornerRadius="6" Width="380" Height="80" HorizontalAlignment="Left" ClipToBounds="True">
+                  <Polyline Points="{Binding CpuPoints}" Stroke="#0369A1" StrokeThickness="2" StrokeJoin="Round" />
+                </Border>
+                <TextBlock Text="最近 2 分鐘" Classes="subtle" FontSize="12" />
+              </StackPanel>
+            </Border>
+            <Border Classes="card" Margin="0,0,14,14">
+              <StackPanel Spacing="6">
+                <TextBlock Text="記憶體" Classes="section" />
+                <TextBlock Text="{Binding MemoryText}" Classes="big" />
+                <TextBlock Text="{Binding MemoryDetail}" Classes="subtle" FontSize="13" />
+                <Border Background="{StaticResource SurfaceAltBrush}" CornerRadius="6" Width="380" Height="80" HorizontalAlignment="Left" ClipToBounds="True">
+                  <Polyline Points="{Binding MemoryPoints}" Stroke="#DB2777" StrokeThickness="2" StrokeJoin="Round" />
+                </Border>
+                <TextBlock Text="最近 2 分鐘" Classes="subtle" FontSize="12" />
+              </StackPanel>
+            </Border>
+            <Border Classes="card" Margin="0,0,14,14">
+              <StackPanel Spacing="6">
+                <TextBlock Text="磁碟" Classes="section" />
+                <TextBlock Text="{Binding DiskText}" Classes="big" />
+                <TextBlock Text="{Binding DiskDetail}" Classes="subtle" FontSize="13" />
+                <ProgressBar Value="{Binding DiskPercent}" Maximum="100" Height="8" MinHeight="8" Foreground="#0891B2" Background="{StaticResource BarTrackBrush}" />
+              </StackPanel>
+            </Border>
+            <Border Classes="card" Margin="0,0,14,14">
+              <StackPanel Spacing="6">
+                <TextBlock Text="已開機" Classes="section" />
+                <TextBlock Text="{Binding UptimeText}" Classes="big" />
+                <TextBlock Text="{Binding UptimeDetail}" Classes="subtle" FontSize="13" TextWrapping="Wrap" />
+              </StackPanel>
+            </Border>
+          </WrapPanel>
+        </ScrollViewer>
+      </TabItem>
+    </TabControl>
+
+    <!-- 結束確認 -->
+    <Border IsVisible="{Binding IsConfirmingEnd}" Background="#66000000">
+      <Border Classes="card" Width="500" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="24,20">
+        <StackPanel Spacing="14">
+          <TextBlock Text="{Binding EndTitle}" Classes="section" />
+          <TextBlock Text="{Binding EndText}" TextWrapping="Wrap" LineHeight="22" />
+          <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
+            <Button Classes="secondary" Content="取消" Command="{Binding CancelEndCommand}" />
+            <Button Classes="secondary" Content="強制結束" Command="{Binding ForceEndCommand}" />
+            <Button Classes="danger" Content="結束" Command="{Binding EndCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Border>
+  </Grid>
+</UserControl>

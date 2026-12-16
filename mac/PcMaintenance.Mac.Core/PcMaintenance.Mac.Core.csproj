@@ -5,6 +5,7 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>PcMaintenance.Mac.Core</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
@@ -19,6 +20,7 @@
     <Compile Include="..\..\src\PcMaintenance.Core\Junk\JunkModels.cs" Link="Shared\JunkModels.cs" />
     <Compile Include="..\..\src\PcMaintenance.Core\Junk\JunkScanner.cs" Link="Shared\JunkScanner.cs" />
     <Compile Include="..\..\src\PcMaintenance.Core\Junk\JunkCleaner.cs" Link="Shared\JunkCleaner.cs" />
+    <Compile Include="..\..\src\PcMaintenance.Core\Journal\ChangeJournal.cs" Link="Shared\ChangeJournal.cs" />
   </ItemGroup>
 
   <ItemGroup>

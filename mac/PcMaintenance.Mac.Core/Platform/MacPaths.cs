@@ -8,6 +8,23 @@ public static class MacPaths
             ? overridden
             : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
+    /// <summary>磁碟根目錄「/」。可由環境變數 PCMAINT_ROOT 覆寫（在 Windows 上看畫面時指到假的資料夾）。</summary>
+    public static string Root =>
+        Environment.GetEnvironmentVariable("PCMAINT_ROOT") is { Length: > 0 } overridden ? overridden : "/";
+
+    /// <summary>把 Mac 上的絕對路徑（例如設定檔裡寫的程式位置）對應到目前的根目錄；在 Mac 上原樣回傳。</summary>
+    public static string Resolve(string macPath, string? root = null)
+    {
+        root ??= Root;
+        return root == "/" || !macPath.StartsWith('/') ? macPath : Path.Combine(root, macPath.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
+    }
+
+    /// <summary>所有使用者共用的資源庫（/Library）。</summary>
+    public static string LocalLibrary => Path.Combine(Root, "Library");
+
+    /// <summary>放 App 的資料夾：/Applications 與家目錄的 Applications（系統內建的 /System/Applications 不列）。</summary>
+    public static IReadOnlyList<string> ApplicationFolders => [Path.Combine(Root, "Applications"), Path.Combine(Home, "Applications")];
+
     public static string Library => Path.Combine(Home, "Library");
     public static string Caches => Path.Combine(Library, "Caches");
     public static string Logs => Path.Combine(Library, "Logs");
