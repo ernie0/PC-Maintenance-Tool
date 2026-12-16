@@ -1,0 +1,77 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="PcMaintenance.Mac.Views.DiskToolsView"
+             x:Name="Root">
+  <Grid>
+    <ScrollViewer>
+      <StackPanel Spacing="16" Margin="0,0,6,0">
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <Button Classes="secondary" Content="重新整理" Command="{Binding RefreshCommand}" />
+          <Button Classes="secondary" Content="打開磁碟工具程式" Command="{Binding OpenDiskUtilityCommand}" />
+          <TextBlock Text="{Binding Status}" Classes="subtle" VerticalAlignment="Center" Margin="6,0,0,0" TextWrapping="Wrap" />
+        </StackPanel>
+
+        <ItemsControl ItemsSource="{Binding Volumes}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border Classes="card">
+                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto">
+                  <StackPanel Orientation="Horizontal" Spacing="10">
+                    <TextBlock Text="{Binding Name}" Classes="section" />
+                    <TextBlock Text="{Binding Where}" Classes="subtle" FontSize="13" VerticalAlignment="Center" />
+                  </StackPanel>
+                  <Button Grid.Column="1" Grid.RowSpan="2" Classes="secondary" Content="檢查" VerticalAlignment="Top"
+                          Command="{Binding #Root.DataContext.VerifyCommand}" CommandParameter="{Binding}" />
+                  <TextBlock Grid.Row="1" Text="{Binding SpaceText}" Margin="0,6,0,6" />
+                  <ProgressBar Grid.Row="2" Grid.ColumnSpan="2" Value="{Binding UsedPercent}" Maximum="100" Height="10" MinHeight="10"
+                               Foreground="#EA580C" Background="{StaticResource BarTrackBrush}" />
+                  <StackPanel Grid.Row="3" Grid.ColumnSpan="2" Spacing="3" Margin="0,8,0,0">
+                    <TextBlock Text="{Binding HealthText}" Classes="subtle" FontSize="13" IsVisible="{Binding !IsFailing}" />
+                    <TextBlock Text="{Binding HealthText}" Foreground="{StaticResource DangerBrush}" FontSize="13" FontWeight="SemiBold" IsVisible="{Binding IsFailing}" />
+                    <TextBlock Text="{Binding Result}" IsVisible="{Binding ShowOk}" Foreground="{StaticResource SuccessBrush}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Result}" IsVisible="{Binding ShowBad}" Foreground="{StaticResource DangerBrush}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                  </StackPanel>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <Border Classes="card">
+          <StackPanel Spacing="8">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="Time Machine 本機快照" Classes="section" VerticalAlignment="Center" />
+              <Button Grid.Column="1" Classes="secondary" Content="全部刪除…" Command="{Binding AskDeleteSnapshotsCommand}" />
+            </Grid>
+            <TextBlock Text="{Binding SnapshotStatus}" Classes="subtle" FontSize="13" TextWrapping="Wrap" />
+            <ItemsControl ItemsSource="{Binding Snapshots}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Border BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,1,0,0" Padding="0,7">
+                    <TextBlock Text="{Binding Time, StringFormat='{}{0:yyyy/MM/dd HH:mm:ss} 的快照'}" />
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+
+    <Border IsVisible="{Binding IsConfirming}" Background="#66000000">
+      <Border Classes="card" Width="520" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="24,20">
+        <StackPanel Spacing="14">
+          <TextBlock Text="確定要刪除本機快照？" Classes="section" />
+          <TextBlock Text="{Binding ConfirmText}" TextWrapping="Wrap" LineHeight="22" />
+          <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
+            <Button Classes="secondary" Content="取消" Command="{Binding CancelDeleteCommand}" />
+            <Button Classes="danger" Content="刪除" Command="{Binding DeleteSnapshotsCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Border>
+  </Grid>
+</UserControl>

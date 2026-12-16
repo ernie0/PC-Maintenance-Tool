@@ -8,8 +8,13 @@
     <Project Path="src/PcMaintenance.Remote.Core/PcMaintenance.Remote.Core.csproj" />
     <Project Path="src/PcMaintenance.Remote.Viewer/PcMaintenance.Remote.Viewer.csproj" />
   </Folder>
+  <Folder Name="/mac/">
+    <Project Path="mac/PcMaintenance.Mac/PcMaintenance.Mac.csproj" />
+    <Project Path="mac/PcMaintenance.Mac.Core/PcMaintenance.Mac.Core.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/PcMaintenance.Core.Tests/PcMaintenance.Core.Tests.csproj" />
+    <Project Path="tests/PcMaintenance.Mac.Tests/PcMaintenance.Mac.Tests.csproj" />
     <Project Path="tests/PcMaintenance.Remote.Agent.Tests/PcMaintenance.Remote.Agent.Tests.csproj" />
     <Project Path="tests/PcMaintenance.Remote.Core.Tests/PcMaintenance.Remote.Core.Tests.csproj" />
   </Folder>

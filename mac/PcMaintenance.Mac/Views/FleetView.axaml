@@ -1,0 +1,55 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="PcMaintenance.Mac.Views.FleetView">
+  <ScrollViewer>
+    <StackPanel Spacing="16" Margin="0,0,6,0">
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <TextBlock Text="共用資料夾" Classes="section" />
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBox Text="{Binding Folder}" IsReadOnly="{Binding IsCompanyFolder}" Watermark="例如 /Volumes/公司資料/電腦清單" />
+            <Button Grid.Column="1" Classes="secondary" Content="選擇…" Margin="10,0,0,0" IsEnabled="{Binding CanEditFolder}" Click="OnPickFolder" />
+          </Grid>
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <Button Classes="primary" Content="匯出這台 Mac" Command="{Binding ExportCommand}" />
+            <Button Classes="secondary" Content="讀取資料夾" Command="{Binding LoadCommand}" />
+          </StackPanel>
+          <TextBlock Text="{Binding Status}" Classes="subtle" FontSize="13" TextWrapping="Wrap" />
+          <CheckBox IsChecked="{Binding AutoExport}" IsEnabled="{Binding CanEditFolder}">
+            <TextBlock Text="{Binding AutoLabel}" TextWrapping="Wrap" />
+          </CheckBox>
+          <TextBlock Text="{Binding AutoNotice}" IsVisible="{Binding AutoNotice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                     Foreground="{StaticResource AccentHoverBrush}" FontSize="13" TextWrapping="Wrap" />
+          <TextBlock Text="匯出兩個檔案：電腦配備（機型、系統、磁碟、安全性、備份）與軟體清單，格式和 Windows 版相同。不含帳號、密碼或個人檔案。"
+                     Classes="subtle" FontSize="13" TextWrapping="Wrap" />
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card" Padding="0">
+        <StackPanel>
+          <StackPanel Margin="18,14,18,8" Spacing="2">
+            <TextBlock Text="資料夾裡的電腦" Classes="section" />
+            <TextBlock Text="{Binding Summary}" Classes="subtle" FontSize="13" TextWrapping="Wrap" />
+          </StackPanel>
+          <ItemsControl ItemsSource="{Binding Computers}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,1,0,0" Padding="18,10">
+                  <Grid ColumnDefinitions="30,230,*">
+                    <TextBlock Text="{Binding Mark}" Foreground="{Binding MarkBrush}" FontWeight="Bold" FontSize="16" />
+                    <StackPanel Grid.Column="1" Spacing="2" Margin="0,0,12,0">
+                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding System}" Classes="subtle" FontSize="13" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding Exported}" Classes="subtle" FontSize="12" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="2" Text="{Binding ConcernText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

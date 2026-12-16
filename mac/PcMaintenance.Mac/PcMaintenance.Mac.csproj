@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- 電腦維護工具 Mac 版（Avalonia）。也能在 Windows 上執行，用示範資料看畫面。 -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>PcMaintenance.Mac</RootNamespace>
+    <AssemblyName>PcMaintenance</AssemblyName>
+    <MacVersion>0.3.0</MacVersion>
+    <Version>$(MacVersion)</Version>
+    <Description>電腦維護工具（Mac 版）</Description>
+    <ApplicationIcon>..\..\src\PcMaintenance.App\Assets\app.ico</ApplicationIcon>
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.3.22" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.22" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.22" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\PcMaintenance.Mac.Core\PcMaintenance.Mac.Core.csproj" />
+  </ItemGroup>
+
+</Project>

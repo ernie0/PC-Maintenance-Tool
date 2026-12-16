@@ -1,0 +1,74 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:PcMaintenance.Mac.ViewModels"
+        xmlns:v="using:PcMaintenance.Mac.Views"
+        x:Class="PcMaintenance.Mac.MainWindow"
+        Title="電腦維護工具" Width="1180" Height="780" MinWidth="980" MinHeight="640"
+        Background="{StaticResource WindowBrush}" WindowStartupLocation="CenterScreen">
+  <Window.DataTemplates>
+    <DataTemplate DataType="vm:MaintenanceViewModel"><v:MaintenanceView /></DataTemplate>
+    <DataTemplate DataType="vm:JunkViewModel"><v:JunkView /></DataTemplate>
+    <DataTemplate DataType="vm:StartupViewModel"><v:StartupView /></DataTemplate>
+    <DataTemplate DataType="vm:TaskManagerViewModel"><v:TaskManagerView /></DataTemplate>
+    <DataTemplate DataType="vm:UninstallViewModel"><v:UninstallView /></DataTemplate>
+    <DataTemplate DataType="vm:DiskViewModel"><v:DiskView /></DataTemplate>
+    <DataTemplate DataType="vm:MemoryViewModel"><v:MemoryView /></DataTemplate>
+    <DataTemplate DataType="vm:SystemInfoViewModel"><v:SystemInfoView /></DataTemplate>
+    <DataTemplate DataType="vm:DiskToolsViewModel"><v:DiskToolsView /></DataTemplate>
+    <DataTemplate DataType="vm:FleetViewModel"><v:FleetView /></DataTemplate>
+    <DataTemplate DataType="vm:JournalViewModel"><v:JournalView /></DataTemplate>
+  </Window.DataTemplates>
+
+  <Grid ColumnDefinitions="232,*">
+    <!-- 側邊欄 -->
+    <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,1,0">
+      <DockPanel Margin="14,18,14,14">
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="10" Margin="6,0,0,18">
+          <Border Width="38" Height="38" CornerRadius="10" Background="{StaticResource AccentBrush}">
+            <Path Classes="icon" Width="20" Height="20" Data="M14.7 6.3 a4 4 0 0 0 -5.4 5.4 l-6 6 a1.4 1.4 0 0 0 2 2 l6 -6 a4 4 0 0 0 5.4 -5.4 l-2.4 2.4 l-2 -2 z" />
+          </Border>
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Text="電腦維護工具" FontSize="16" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding VersionText}" Classes="subtle" FontSize="12" />
+          </StackPanel>
+        </StackPanel>
+        <ListBox Classes="nav" ItemsSource="{Binding Pages}" SelectedItem="{Binding SelectedPage}" Background="Transparent">
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <StackPanel Orientation="Horizontal" Spacing="12">
+                <Border Width="30" Height="30" CornerRadius="8" Background="{Binding TintBrush}">
+                  <Path Classes="icon" Width="17" Height="17" Data="{Binding Icon}" />
+                </Border>
+                <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
+    </Border>
+
+    <!-- 內容 -->
+    <DockPanel Grid.Column="1" Margin="28,22,28,20">
+      <Border DockPanel.Dock="Top" IsVisible="{Binding IsPreview}" Background="{StaticResource WarningSoftBrush}"
+              BorderBrush="{StaticResource WarningLineBrush}" BorderThickness="1" CornerRadius="8" Padding="14,8" Margin="0,0,0,14">
+        <TextBlock Foreground="{StaticResource WarningTextBrush}" TextWrapping="Wrap"
+                   Text="預覽模式：目前不是在 Mac 上執行。電腦資訊、背景項目、程式清單、記憶體、安全性與快照是示範資料，清理、分析、解除安裝與匯出只作用在測試資料夾，不會結束或停用任何程式，也不會建立登入項目。" />
+      </Border>
+      <Border DockPanel.Dock="Top" IsVisible="{Binding SettingsWarning, Converter={x:Static ObjectConverters.IsNotNull}}"
+              Background="{StaticResource WarningSoftBrush}" BorderBrush="{StaticResource WarningLineBrush}" BorderThickness="1"
+              CornerRadius="8" Padding="14,8" Margin="0,0,0,14">
+        <TextBlock Text="{Binding SettingsWarning}" Foreground="{StaticResource WarningTextBrush}" TextWrapping="Wrap" />
+      </Border>
+      <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="14" Margin="0,0,0,18">
+        <Border Width="46" Height="46" CornerRadius="12" Background="{Binding SelectedPage.TintBrush}">
+          <Path Classes="icon" Width="24" Height="24" Data="{Binding SelectedPage.Icon}" />
+        </Border>
+        <StackPanel VerticalAlignment="Center" Spacing="2">
+          <TextBlock Text="{Binding SelectedPage.Page.Title}" FontSize="22" FontWeight="SemiBold" />
+          <TextBlock Text="{Binding SelectedPage.Page.Subtitle}" Classes="subtle" />
+        </StackPanel>
+      </StackPanel>
+      <ContentControl Content="{Binding SelectedPage.Page}" />
+    </DockPanel>
+  </Grid>
+</Window>

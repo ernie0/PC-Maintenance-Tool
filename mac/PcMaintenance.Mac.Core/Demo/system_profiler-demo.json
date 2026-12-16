@@ -1,0 +1,62 @@
+{
+  "SPHardwareDataType": [{
+    "_name": "hardware_overview",
+    "activation_lock_status": "activation_lock_enabled",
+    "boot_rom_version": "10151.121.1",
+    "chip_type": "Apple M3 Pro",
+    "machine_model": "Mac15,6",
+    "machine_name": "MacBook Pro",
+    "model_number": "MRX33TA/A",
+    "number_processors": "proc 12:6:6",
+    "os_loader_version": "10151.121.1",
+    "physical_memory": "18 GB",
+    "serial_number": "DEMO0SERIAL0"
+  }],
+  "SPSoftwareDataType": [{
+    "_name": "os_overview",
+    "boot_mode": "normal_boot",
+    "boot_volume": "Macintosh HD",
+    "kernel_version": "Darwin 24.5.0",
+    "local_host_name": "示範的-MacBook-Pro",
+    "os_version": "macOS 15.5 (24F74)",
+    "secure_vm": "secure_vm_enabled",
+    "system_integrity": "integrity_enabled",
+    "uptime": "up 2:03:41:12"
+  }],
+  "SPMemoryDataType": [{
+    "SPMemoryDataType": "18 GB",
+    "dimm_manufacturer": "Micron",
+    "dimm_type": "LPDDR5"
+  }],
+  "SPStorageDataType": [{
+    "_name": "Macintosh HD",
+    "bsd_name": "disk3s1s1",
+    "file_system": "APFS",
+    "free_space_in_bytes": 187654321098,
+    "mount_point": "/",
+    "physical_drive": { "device_name": "APPLE SSD AP0512Z", "is_internal_disk": "yes", "medium_type": "ssd", "protocol": "Apple Fabric", "smart_status": "Verified" },
+    "size_in_bytes": 494384795648,
+    "writable": "no"
+  }],
+  "SPDisplaysDataType": [{
+    "_name": "Apple M3 Pro",
+    "sppci_cores": "18",
+    "sppci_model": "Apple M3 Pro",
+    "spdisplays_ndrvs": [
+      { "_name": "Color LCD", "_spdisplays_resolution": "3024 x 1964 @ 120.00Hz", "spdisplays_main": "spdisplays_yes" },
+      { "_name": "DELL U2723QE", "_spdisplays_resolution": "3840 x 2160 @ 60.00Hz" }
+    ]
+  }],
+  "SPPowerDataType": [
+    {
+      "_name": "spbattery_information",
+      "sppower_battery_charge_info": { "sppower_battery_is_charging": "TRUE", "sppower_battery_state_of_charge": 82 },
+      "sppower_battery_health_info": { "sppower_battery_cycle_count": 143, "sppower_battery_health": "Good", "sppower_battery_health_maximum_capacity": "94%" }
+    },
+    { "_name": "sppower_ac_charger_information", "sppower_battery_charger_connected": "TRUE" }
+  ],
+  "SPNetworkDataType": [
+    { "_name": "Wi-Fi", "interface": "en0", "IPv4": { "Addresses": ["192.0.2.25"] }, "Ethernet": { "MAC Address": "02:00:5e:10:00:01" } },
+    { "_name": "Thunderbolt Bridge", "interface": "bridge0" }
+  ]
+}

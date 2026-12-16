@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Mac 版的核心：macOS 專屬功能，加上直接共用 Windows 版核心裡與平台無關的檔案（連結，不複製）。
+       也能在 Windows 上建置與測試（macOS 指令改用測試資料）。 -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>PcMaintenance.Mac.Core</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\src\PcMaintenance.Core\Common\ByteSize.cs" Link="Shared\ByteSize.cs" />
+    <Compile Include="..\..\src\PcMaintenance.Core\Common\PathSafety.cs" Link="Shared\PathSafety.cs" />
+    <Compile Include="..\..\src\PcMaintenance.Core\Common\FileLog.cs" Link="Shared\FileLog.cs" />
+    <Compile Include="..\..\src\PcMaintenance.Core\Common\AppSettings.cs" Link="Shared\AppSettings.cs" />
+    <Compile Include="..\..\src\PcMaintenance.Core\DiskAnalysis\FileKinds.cs" Link="Shared\FileKinds.cs" />
+    <Compile Include="..\..\src\PcMaintenance.Core\DiskAnalysis\FolderSizeScanner.cs" Link="Shared\FolderSizeScanner.cs" />
+    <Compile Include="..\..\src\PcMaintenance.Core\DiskAnalysis\DuplicateFinder.cs" Link="Shared\DuplicateFinder.cs" />
+    <Compile Include="..\..\src\PcMaintenance.Core\Common\UserMessage.cs" Link="Shared\UserMessage.cs" />
+    <Compile Include="..\..\src\PcMaintenance.Core\Junk\JunkModels.cs" Link="Shared\JunkModels.cs" />
+    <Compile Include="..\..\src\PcMaintenance.Core\Junk\JunkScanner.cs" Link="Shared\JunkScanner.cs" />
+    <Compile Include="..\..\src\PcMaintenance.Core\Junk\JunkCleaner.cs" Link="Shared\JunkCleaner.cs" />
+    <Compile Include="..\..\src\PcMaintenance.Core\Journal\ChangeJournal.cs" Link="Shared\ChangeJournal.cs" />
+    <Compile Include="..\..\src\PcMaintenance.Core\Junk\AutoClean.cs" Link="Shared\AutoClean.cs" />
+    <Compile Include="..\..\src\PcMaintenance.Core\Common\CsvFile.cs" Link="Shared\CsvFile.cs" />
+    <Compile Include="..\..\src\PcMaintenance.Core\Inventory\FleetSummary.cs" Link="Shared\FleetSummary.cs" />
+    <Compile Include="..\..\src\PcMaintenance.Core\Inventory\FleetSoftware.cs" Link="Shared\FleetSoftware.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PcMaintenance.Mac.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 在 Windows 上看畫面時用的示範資料（不是任何一台真的電腦） -->
+    <EmbeddedResource Include="Demo\system_profiler-demo.json" LogicalName="PcMaintenance.Mac.Core.Demo.system_profiler.json" />
+  </ItemGroup>
+
+</Project>

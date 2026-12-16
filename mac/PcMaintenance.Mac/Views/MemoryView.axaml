@@ -1,0 +1,95 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="PcMaintenance.Mac.Views.MemoryView"
+             x:Name="Root">
+  <Grid>
+    <ScrollViewer>
+      <StackPanel Spacing="16" Margin="0,0,6,0">
+        <Grid ColumnDefinitions="*,*">
+          <Border Classes="card" Margin="0,0,8,0">
+            <StackPanel Spacing="8">
+              <TextBlock Text="使用量" Classes="section" />
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Text="{Binding UsedText}" FontSize="26" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding TotalText}" Classes="subtle" VerticalAlignment="Bottom" Margin="0,0,0,5" />
+              </StackPanel>
+              <ProgressBar Value="{Binding UsedPercent}" Maximum="100" Height="10" MinHeight="10" Foreground="#DB2777" Background="{StaticResource BarTrackBrush}" />
+            </StackPanel>
+          </Border>
+          <Border Grid.Column="1" Classes="card" Margin="8,0,0,0">
+            <StackPanel Spacing="8">
+              <TextBlock Text="記憶體壓力" Classes="section" />
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <Ellipse Width="14" Height="14" Fill="{Binding PressureBrush}" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding PressureText}" FontSize="26" FontWeight="SemiBold" />
+              </StackPanel>
+              <TextBlock Text="{Binding Advice}" Classes="subtle" FontSize="13" TextWrapping="Wrap" />
+            </StackPanel>
+          </Border>
+        </Grid>
+
+        <Border Classes="card">
+          <StackPanel Spacing="4">
+            <TextBlock Text="用在哪裡" Classes="section" Margin="0,0,0,6" />
+            <ItemsControl ItemsSource="{Binding Parts}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Grid ColumnDefinitions="Auto,140,*,Auto" Margin="0,5">
+                    <Border Width="12" Height="12" CornerRadius="3" Background="{Binding Color}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Text="{Binding Note}" Classes="subtle" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="3" Text="{Binding Value}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0,0,0" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card" Padding="0">
+          <StackPanel>
+            <StackPanel Margin="18,14,18,8" Spacing="2">
+              <TextBlock Text="用最多記憶體的 App 與程式" Classes="section" />
+              <TextBlock Text="{Binding Status}" Classes="subtle" FontSize="13" />
+              <TextBlock Text="{Binding Notice}" IsVisible="{Binding Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                         Foreground="{StaticResource AccentHoverBrush}" FontSize="13" TextWrapping="Wrap" />
+            </StackPanel>
+            <ItemsControl ItemsSource="{Binding TopRows}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Border BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,1,0,0" Padding="18,8">
+                    <Grid ColumnDefinitions="*,110,110,90">
+                      <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding CountText}" Classes="subtle" FontSize="12" VerticalAlignment="Center" />
+                      </StackPanel>
+                      <TextBlock Grid.Column="1" Text="{Binding KindText}" Classes="subtle" FontSize="13" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="2" Text="{Binding MemoryText}" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,14,0" />
+                      <Button Grid.Column="3" Classes="secondary" Content="結束…" IsEnabled="{Binding CanEnd}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                              Command="{Binding #Root.DataContext.AskEndCommand}" CommandParameter="{Binding}" />
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+
+    <!-- 結束確認 -->
+    <Border IsVisible="{Binding IsConfirmingEnd}" Background="#66000000">
+      <Border Classes="card" Width="500" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="24,20">
+        <StackPanel Spacing="14">
+          <TextBlock Text="{Binding EndTitle}" Classes="section" />
+          <TextBlock Text="{Binding EndText}" TextWrapping="Wrap" LineHeight="22" />
+          <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
+            <Button Classes="secondary" Content="取消" Command="{Binding CancelEndCommand}" />
+            <Button Classes="secondary" Content="強制結束" Command="{Binding ForceEndCommand}" />
+            <Button Classes="danger" Content="結束" Command="{Binding EndCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Border>
+  </Grid>
+</UserControl>

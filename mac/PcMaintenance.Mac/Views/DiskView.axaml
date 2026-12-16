@@ -1,0 +1,125 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="PcMaintenance.Mac.Views.DiskView">
+  <Grid>
+    <TabControl Padding="0,10,0,0">
+      <TabItem Header="資料夾大小" FontSize="15">
+        <DockPanel>
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto,Auto" Margin="0,0,0,10">
+            <TextBox Text="{Binding SizeRoot}" VerticalContentAlignment="Center" />
+            <Button Grid.Column="1" Classes="secondary" Content="選擇資料夾…" Margin="10,0,0,0" Click="OnPickSizeRoot" />
+            <Button Grid.Column="2" Classes="primary" Content="分析" Margin="10,0,0,0" Command="{Binding AnalyzeCommand}" />
+            <Button Grid.Column="3" Classes="secondary" Content="停止" Margin="10,0,0,0" Command="{Binding StopCommand}" IsVisible="{Binding IsBusy}" />
+          </Grid>
+          <TextBlock DockPanel.Dock="Top" Text="{Binding SizeStatus}" Classes="subtle" TextWrapping="Wrap" Margin="0,0,0,10" />
+          <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Kinds}" Margin="0,0,0,10">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border Background="{StaticResource AccentSoftBrush}" CornerRadius="6" Padding="10,3" Margin="0,0,8,6">
+                  <TextBlock Text="{Binding}" FontSize="13" />
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Grid ColumnDefinitions="3*,2*">
+            <Border Classes="card" Padding="0" Margin="0,0,12,0">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="最佔空間的資料夾" Classes="section" Margin="18,14,18,8" />
+                <ScrollViewer>
+                  <ItemsControl ItemsSource="{Binding Folders}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Grid ColumnDefinitions="*,90" RowDefinitions="Auto,Auto" Margin="18,6">
+                          <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Path}" />
+                          <TextBlock Grid.Column="1" Text="{Binding SizeText}" HorizontalAlignment="Right" FontWeight="SemiBold" />
+                          <ProgressBar Grid.Row="1" Value="{Binding Percent}" Maximum="100" Height="6" MinHeight="6" Margin="0,5,0,0"
+                                       Foreground="#0891B2" Background="{StaticResource BarTrackBrush}" />
+                          <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Detail}" Classes="subtle" FontSize="12" HorizontalAlignment="Right" Margin="0,3,0,0" />
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+              </DockPanel>
+            </Border>
+            <Border Grid.Column="1" Classes="card" Padding="0">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="最大的檔案" Classes="section" Margin="18,14,18,8" />
+                <ScrollViewer>
+                  <ItemsControl ItemsSource="{Binding LargestFiles}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Grid ColumnDefinitions="*,80" Margin="18,5">
+                          <StackPanel>
+                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding Folder}" Classes="subtle" FontSize="12" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Folder}" />
+                          </StackPanel>
+                          <TextBlock Grid.Column="1" Text="{Binding SizeText}" HorizontalAlignment="Right" FontWeight="SemiBold" />
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+              </DockPanel>
+            </Border>
+          </Grid>
+        </DockPanel>
+      </TabItem>
+
+      <TabItem Header="重複檔" FontSize="15">
+        <DockPanel>
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto,Auto" Margin="0,0,0,10">
+            <TextBox Text="{Binding DuplicateRoot}" VerticalContentAlignment="Center" />
+            <Button Grid.Column="1" Classes="secondary" Content="選擇資料夾…" Margin="10,0,0,0" Click="OnPickDuplicateRoot" />
+            <Button Grid.Column="2" Classes="primary" Content="尋找重複檔" Margin="10,0,0,0" Command="{Binding FindDuplicatesCommand}" />
+            <Button Grid.Column="3" Classes="secondary" Content="停止" Margin="10,0,0,0" Command="{Binding StopCommand}" IsVisible="{Binding IsBusy}" />
+          </Grid>
+          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="10" Margin="0,0,0,10">
+            <Button Classes="secondary" Content="每組保留最新的一個，其他勾選" Command="{Binding SelectAllButNewestCommand}" />
+            <Button Classes="danger" Content="把勾選的移到垃圾桶" Command="{Binding AskRemoveCommand}" />
+          </StackPanel>
+          <TextBlock DockPanel.Dock="Top" Text="{Binding DuplicateStatus}" Classes="subtle" TextWrapping="Wrap" Margin="0,0,0,10" />
+          <Border Classes="card" Padding="0">
+            <ScrollViewer>
+              <ItemsControl ItemsSource="{Binding Groups}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <StackPanel Margin="18,12,18,6">
+                      <TextBlock Text="{Binding Header}" FontWeight="SemiBold" Margin="0,0,0,4" />
+                      <ItemsControl ItemsSource="{Binding Files}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate>
+                            <Grid ColumnDefinitions="Auto,2*,3*,140" Margin="0,2">
+                              <CheckBox IsChecked="{Binding IsSelected}" />
+                              <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                              <TextBlock Grid.Column="2" Text="{Binding Folder}" Classes="subtle" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding File.Path}" />
+                              <TextBlock Grid.Column="3" Text="{Binding Modified}" Classes="subtle" VerticalAlignment="Center" HorizontalAlignment="Right" />
+                            </Grid>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </Border>
+        </DockPanel>
+      </TabItem>
+    </TabControl>
+
+    <Border IsVisible="{Binding IsConfirming}" Background="#66000000">
+      <Border Classes="card" Width="480" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="24,20">
+        <StackPanel Spacing="14">
+          <TextBlock Text="移到垃圾桶" Classes="section" />
+          <TextBlock Text="{Binding ConfirmText}" TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
+            <Button Classes="secondary" Content="取消" Command="{Binding CancelRemoveCommand}" />
+            <Button Classes="danger" Content="移到垃圾桶" Command="{Binding RemoveCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Border>
+  </Grid>
+</UserControl>

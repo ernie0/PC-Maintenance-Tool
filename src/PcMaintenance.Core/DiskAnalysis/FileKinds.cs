@@ -45,9 +45,9 @@ public static class FileKinds
         Add(FileKind.Video, "mp4 mov avi mkv wmv m4v mts m2ts ts mpg mpeg flv webm 3gp vob");
         Add(FileKind.Picture, "jpg jpeg png gif bmp tif tiff heic heif webp raw cr2 cr3 nef arw dng orf rw2 psd ai svg ico");
         Add(FileKind.Music, "mp3 wav flac aac m4a wma ogg opus aiff amr");
-        Add(FileKind.Document, "pdf doc docx xls xlsx xlsm ppt pptx txt csv rtf odt ods odp md dwg dxf vsd vsdx");
-        Add(FileKind.Archive, "zip rar 7z iso img tar gz tgz bz2 xz cab vhd vhdx");
-        Add(FileKind.Program, "exe msi msix appx dll sys");
+        Add(FileKind.Document, "pdf doc docx xls xlsx xlsm ppt pptx txt csv rtf odt ods odp md dwg dxf vsd vsdx pages numbers key");
+        Add(FileKind.Archive, "zip rar 7z iso img tar gz tgz bz2 xz cab vhd vhdx dmg sparseimage");
+        Add(FileKind.Program, "exe msi msix appx dll sys pkg dylib");
         return map;
     }
 }

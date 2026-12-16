@@ -1,0 +1,72 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="PcMaintenance.Mac.Views.StartupView"
+             x:Name="Root">
+  <UserControl.Resources>
+    <!-- 每一列：名稱、說明、何時執行、留意事項、狀態與按鈕 -->
+    <DataTemplate x:Key="RowTemplate">
+      <Border BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,0,0,1" Padding="18,11">
+        <Grid ColumnDefinitions="*,120,96">
+          <StackPanel Spacing="2">
+            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="{Binding Detail}" Classes="subtle" FontSize="12" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Detail}" />
+            <TextBlock Text="{Binding When}" Classes="subtle" FontSize="13" />
+            <TextBlock Text="{Binding Risk}" IsVisible="{Binding HasRisk}" Foreground="{StaticResource WarningTextBrush}" FontSize="13" TextWrapping="Wrap" />
+          </StackPanel>
+          <TextBlock Grid.Column="1" Text="{Binding StateText}" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,14,0" FontSize="13"
+                     Classes.subtle="{Binding !Enabled}" />
+          <Button Grid.Column="2" Classes="secondary" Content="{Binding ActionText}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                  VerticalAlignment="Center" IsEnabled="{Binding !IsBusy}"
+                  Command="{Binding #Root.DataContext.ToggleCommand}" CommandParameter="{Binding}" />
+        </Grid>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <DockPanel>
+    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="10" Margin="0,0,0,14">
+      <Button Classes="primary" Content="重新整理" Command="{Binding RefreshCommand}" />
+      <TextBlock Text="{Binding Status}" Classes="subtle" VerticalAlignment="Center" Margin="6,0,0,0" TextWrapping="Wrap" />
+    </StackPanel>
+    <ScrollViewer>
+      <StackPanel Spacing="16" Margin="0,0,6,0">
+        <!-- 登入時開啟的 App -->
+        <Border Classes="card" Padding="0">
+          <StackPanel>
+            <Grid ColumnDefinitions="*,Auto,Auto" Margin="18,14,18,10">
+              <StackPanel Spacing="2">
+                <TextBlock Text="登入時開啟的 App" Classes="section" />
+                <TextBlock Text="{Binding LoginStatus}" Classes="subtle" FontSize="13" TextWrapping="Wrap" />
+              </StackPanel>
+              <Button Grid.Column="1" Classes="secondary" Content="讀取" Margin="10,0,0,0" VerticalAlignment="Center" Command="{Binding LoadLoginCommand}" />
+              <Button Grid.Column="2" Classes="secondary" Content="打開系統設定" Margin="10,0,0,0" VerticalAlignment="Center" Command="{Binding OpenLoginSettingsCommand}" />
+            </Grid>
+            <ItemsControl ItemsSource="{Binding LoginRows}" ItemTemplate="{StaticResource RowTemplate}" />
+          </StackPanel>
+        </Border>
+
+        <!-- 背景項目 -->
+        <Border Classes="card" Padding="0">
+          <StackPanel>
+            <StackPanel Margin="18,14,18,10" Spacing="2">
+              <TextBlock Text="背景項目" Classes="section" />
+              <TextBlock Text="軟體安裝的自動更新、同步、常駐小幫手。停用後下次登入就不會自動執行，軟體本身照常可以用。" Classes="subtle" FontSize="13" TextWrapping="Wrap" />
+            </StackPanel>
+            <ItemsControl ItemsSource="{Binding AgentRows}" ItemTemplate="{StaticResource RowTemplate}" />
+          </StackPanel>
+        </Border>
+
+        <!-- 系統服務 -->
+        <Border Classes="card" Padding="0">
+          <StackPanel>
+            <StackPanel Margin="18,14,18,10" Spacing="2">
+              <TextBlock Text="系統服務" Classes="section" />
+              <TextBlock Text="開機就執行、不用登入。改這裡要輸入管理員密碼；不確定用途的請不要停用（例如防毒、VPN、印表機驅動）。" Classes="subtle" FontSize="13" TextWrapping="Wrap" />
+            </StackPanel>
+            <ItemsControl ItemsSource="{Binding DaemonRows}" ItemTemplate="{StaticResource RowTemplate}" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

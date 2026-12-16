@@ -61,6 +61,20 @@ public class FleetTests
     }
 
     [Fact]
+    public void A_Mac_export_is_read_with_its_volume_name_and_macOS_wording()
+    {
+        var mac = Assert.Single(FleetSummary.Summarize(
+        [
+            (Export("設計-MacBook", "2026-11-14 08:00", ("Windows", "macOS 15.1"), ("版本", "24B83"), ("上次 Windows 更新", "2026-09-01"),
+                ("磁碟空間", "Macintosh HD: 剩 20 GB／460 GB（4%）")), "m.csv"),
+        ], Now));
+        Assert.Contains("74 天沒有安裝 macOS 更新", mac.Concerns);
+        Assert.Contains("Macintosh HD: 只剩 4% 空間", mac.Concerns);
+        Assert.Equal(4, mac.LowestFreePercent);
+        Assert.Equal("macOS 15.1 24B83", mac.Windows);
+    }
+
+    [Fact]
     public void A_folder_mixes_exports_old_and_new_with_other_csv_files()
     {
         using var temp = new TempDir();
