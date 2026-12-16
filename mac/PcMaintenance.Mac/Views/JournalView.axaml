@@ -1,0 +1,32 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="PcMaintenance.Mac.Views.JournalView"
+             x:Name="Root">
+  <DockPanel>
+    <TextBlock DockPanel.Dock="Top" Text="{Binding Status}" Classes="subtle" Margin="0,0,0,12" TextWrapping="Wrap" />
+    <Border Classes="card" Padding="0">
+      <ScrollViewer>
+        <ItemsControl ItemsSource="{Binding Rows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,0,0,1" Padding="18,10">
+                <Grid ColumnDefinitions="130,*,Auto">
+                  <TextBlock Text="{Binding Time}" Classes="subtle" FontSize="13" VerticalAlignment="Center" />
+                  <StackPanel Grid.Column="1" Spacing="2" Margin="0,0,12,0">
+                    <TextBlock Text="{Binding Description}" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Target}" Classes="subtle" FontSize="12" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                    <Button Classes="secondary" Content="復原" IsVisible="{Binding CanRestore}"
+                            Command="{Binding #Root.DataContext.RestoreCommand}" CommandParameter="{Binding}" />
+                    <TextBlock Text="{Binding StateText}" Classes="subtle" FontSize="13" IsVisible="{Binding !CanRestore}" />
+                  </StackPanel>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Border>
+  </DockPanel>
+</UserControl>

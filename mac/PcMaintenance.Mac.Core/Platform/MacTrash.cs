@@ -12,11 +12,33 @@ public static class MacTrash
         ? Path.Combine(MacPaths.Home, ".Trash")
         : Path.Combine(Path.GetTempPath(), "PcMaintMacTrash");
 
-    public static bool MoveToTrash(string path)
+    public static bool MoveToTrash(string path) => MoveToTrash(path, out _);
+
+    /// <summary>移到垃圾桶，並回傳它在垃圾桶裡的位置（同名時會被改名，要放回原處就靠這個）。</summary>
+    public static bool MoveToTrash(string path, out string? trashedPath)
     {
+        trashedPath = null;
         if (!File.Exists(path) && !Directory.Exists(path)) return false;
-        if (OperatingSystem.IsMacOS() && NativeTrash.TryTrash(path)) return true;
-        return TryMoveInto(path, Folder);
+        if (OperatingSystem.IsMacOS() && NativeTrash.TryTrash(path, out trashedPath)) return true;
+        return TryMoveInto(path, Folder, out trashedPath);
+    }
+
+    /// <summary>把垃圾桶裡的項目搬回原來的位置；原位置已經有東西或垃圾桶裡找不到時不動。</summary>
+    public static string? PutBack(string trashedPath, string originalPath)
+    {
+        if (!File.Exists(trashedPath) && !Directory.Exists(trashedPath)) return "垃圾桶裡已經找不到它（可能已清空垃圾桶）";
+        if (File.Exists(originalPath) || Directory.Exists(originalPath)) return "原來的位置已經有同名的項目，沒有覆蓋";
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(originalPath)!);
+            if (Directory.Exists(trashedPath)) Directory.Move(trashedPath, originalPath);
+            else File.Move(trashedPath, originalPath);
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return "沒辦法搬回去（可能需要管理員權限），請在 Finder 的垃圾桶裡按右鍵「放回原處」";
+        }
     }
 
     /// <summary>垃圾桶目前的大小與項目數（讀不到時為 0）。</summary>
@@ -61,18 +83,22 @@ public static class MacTrash
         return ok;
     }
 
-    internal static bool TryMoveInto(string path, string trashFolder)
+    internal static bool TryMoveInto(string path, string trashFolder) => TryMoveInto(path, trashFolder, out _);
+
+    internal static bool TryMoveInto(string path, string trashFolder, out string? target)
     {
+        target = null;
         try
         {
             Directory.CreateDirectory(trashFolder);
             string name = Path.GetFileName(Path.TrimEndingDirectorySeparator(path));
-            string target = Path.Combine(trashFolder, name);
+            string candidate = Path.Combine(trashFolder, name);
             // 同名時比照 Finder 加序號：「報表 2.txt」
-            for (int i = 2; File.Exists(target) || Directory.Exists(target); i++)
-                target = Path.Combine(trashFolder, $"{Path.GetFileNameWithoutExtension(name)} {i}{Path.GetExtension(name)}");
-            if (Directory.Exists(path)) Directory.Move(path, target);
-            else File.Move(path, target);
+            for (int i = 2; File.Exists(candidate) || Directory.Exists(candidate); i++)
+                candidate = Path.Combine(trashFolder, $"{Path.GetFileNameWithoutExtension(name)} {i}{Path.GetExtension(name)}");
+            if (Directory.Exists(path)) Directory.Move(path, candidate);
+            else File.Move(path, candidate);
+            target = candidate;
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
@@ -99,10 +125,11 @@ public static class MacTrash
         [DllImport(ObjC, EntryPoint = "objc_msgSend")] private static extern IntPtr Send(IntPtr receiver, IntPtr selector, IntPtr arg);
         [DllImport(ObjC, EntryPoint = "objc_msgSend")]
         [return: MarshalAs(UnmanagedType.I1)]
-        private static extern bool SendTrash(IntPtr receiver, IntPtr selector, IntPtr url, IntPtr resultingUrl, out IntPtr error);
+        private static extern bool SendTrash(IntPtr receiver, IntPtr selector, IntPtr url, out IntPtr resultingUrl, out IntPtr error);
 
-        public static bool TryTrash(string path)
+        public static bool TryTrash(string path, out string? trashedPath)
         {
+            trashedPath = null;
             try
             {
                 NativeLibrary.TryLoad(Foundation, out _);
@@ -116,11 +143,15 @@ public static class MacTrash
                     IntPtr url = Send(objc_getClass("NSURL"), sel_registerName("fileURLWithPath:"), nsPath);
                     IntPtr manager = Send(objc_getClass("NSFileManager"), sel_registerName("defaultManager"));
                     if (url == IntPtr.Zero || manager == IntPtr.Zero) return false;
-                    return SendTrash(manager, sel_registerName("trashItemAtURL:resultingItemURL:error:"), url, IntPtr.Zero, out _);
+                    if (!SendTrash(manager, sel_registerName("trashItemAtURL:resultingItemURL:error:"), url, out var resulting, out _)) return false;
+                    // 回傳的是 NSURL：取 path 再取 UTF-8 字串
+                    if (resulting != IntPtr.Zero && Send(resulting, sel_registerName("path")) is var nsResult && nsResult != IntPtr.Zero)
+                        trashedPath = Marshal.PtrToStringUTF8(Send(nsResult, sel_registerName("UTF8String")));
+                    return true;
                 }
                 finally { if (pool != IntPtr.Zero) Send(pool, sel_registerName("drain")); }
             }
-            catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or MarshalDirectiveException) { return false; }
+            catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or MarshalDirectiveException) { trashedPath = null; return false; }
         }
     }
 }

@@ -6,6 +6,7 @@
         Title="電腦維護工具" Width="1180" Height="780" MinWidth="980" MinHeight="640"
         Background="{StaticResource WindowBrush}" WindowStartupLocation="CenterScreen">
   <Window.DataTemplates>
+    <DataTemplate DataType="vm:MaintenanceViewModel"><v:MaintenanceView /></DataTemplate>
     <DataTemplate DataType="vm:JunkViewModel"><v:JunkView /></DataTemplate>
     <DataTemplate DataType="vm:StartupViewModel"><v:StartupView /></DataTemplate>
     <DataTemplate DataType="vm:TaskManagerViewModel"><v:TaskManagerView /></DataTemplate>
@@ -13,6 +14,9 @@
     <DataTemplate DataType="vm:DiskViewModel"><v:DiskView /></DataTemplate>
     <DataTemplate DataType="vm:MemoryViewModel"><v:MemoryView /></DataTemplate>
     <DataTemplate DataType="vm:SystemInfoViewModel"><v:SystemInfoView /></DataTemplate>
+    <DataTemplate DataType="vm:DiskToolsViewModel"><v:DiskToolsView /></DataTemplate>
+    <DataTemplate DataType="vm:FleetViewModel"><v:FleetView /></DataTemplate>
+    <DataTemplate DataType="vm:JournalViewModel"><v:JournalView /></DataTemplate>
   </Window.DataTemplates>
 
   <Grid ColumnDefinitions="232,*">
@@ -48,7 +52,7 @@
       <Border DockPanel.Dock="Top" IsVisible="{Binding IsPreview}" Background="{StaticResource WarningSoftBrush}"
               BorderBrush="{StaticResource WarningLineBrush}" BorderThickness="1" CornerRadius="8" Padding="14,8" Margin="0,0,0,14">
         <TextBlock Foreground="{StaticResource WarningTextBrush}" TextWrapping="Wrap"
-                   Text="預覽模式：目前不是在 Mac 上執行。電腦資訊、背景項目、程式清單與記憶體是示範資料，清理、分析與解除安裝只作用在測試資料夾，不會結束或停用任何程式。" />
+                   Text="預覽模式：目前不是在 Mac 上執行。電腦資訊、背景項目、程式清單、記憶體、安全性與快照是示範資料，清理、分析、解除安裝與匯出只作用在測試資料夾，不會結束或停用任何程式，也不會建立登入項目。" />
       </Border>
       <Border DockPanel.Dock="Top" IsVisible="{Binding SettingsWarning, Converter={x:Static ObjectConverters.IsNotNull}}"
               Background="{StaticResource WarningSoftBrush}" BorderBrush="{StaticResource WarningLineBrush}" BorderThickness="1"

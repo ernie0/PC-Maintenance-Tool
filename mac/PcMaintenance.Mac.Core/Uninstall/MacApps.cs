@@ -217,23 +217,23 @@ public sealed class MacAppRemover(ChangeJournal journal, FileLog log)
         if (isRunning) return new UninstallOutcome(false, $"「{app.Name}」還開著，請先結束它再移除", 0, 0, 0);
         if (!Directory.Exists(app.Path)) return new UninstallOutcome(false, "找不到這個 App，可能已經被移除了", 0, 0, 0);
 
-        if (!MacTrash.MoveToTrash(app.Path))
+        if (!MacTrash.MoveToTrash(app.Path, out var appTrashed))
         {
             log.Warn($"App 無法移到垃圾桶：{app.Path}");
             return new UninstallOutcome(false,
                 "macOS 不讓這個 App 被移走（可能需要管理員，或要在「系統設定 → 隱私權與安全性 → App 管理」允許電腦維護工具）。可以按「在 Finder 中顯示」，把它拖到垃圾桶。",
                 0, 0, 0);
         }
-        Record(app, app.Path, $"解除安裝「{app.Name}」（已移到垃圾桶）");
+        Record(app, app.Path, appTrashed, $"解除安裝「{app.Name}」（已移到垃圾桶）");
         long freed = appSize;
         int removed = 0, failed = 0;
         foreach (var item in leftovers)
         {
-            if (MacTrash.MoveToTrash(item.Path))
+            if (MacTrash.MoveToTrash(item.Path, out var trashed))
             {
                 removed++;
                 freed += item.SizeBytes;
-                Record(app, item.Path, $"移除「{app.Name}」的殘留：{item.Reason}（已移到垃圾桶）");
+                Record(app, item.Path, trashed, $"移除「{app.Name}」的殘留：{item.Reason}（已移到垃圾桶）");
             }
             else if (File.Exists(item.Path) || Directory.Exists(item.Path))
             {
@@ -246,14 +246,14 @@ public sealed class MacAppRemover(ChangeJournal journal, FileLog log)
         return new UninstallOutcome(true, message, removed, failed, freed);
     }
 
-    private void Record(MacApp app, string path, string description)
+    private void Record(MacApp app, string path, string? trashed, string description)
     {
         journal.Add(new ChangeRecord
         {
             Kind = ChangeKind.FolderRecycled,
             Target = path,
             Description = description,
-            RestoreData = new Dictionary<string, string> { ["path"] = path, ["bundleId"] = app.BundleId },
+            RestoreData = new Dictionary<string, string> { ["path"] = path, ["trashed"] = trashed ?? "", ["bundleId"] = app.BundleId },
         });
         log.Info($"{description}：{path}");
     }

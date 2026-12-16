@@ -42,10 +42,27 @@ public sealed class PreviewCommands : ICommandRunner
         (600, 0, 0.6, 52000, "/usr/libexec/logd"),
     ];
 
-    public Task<CommandResult> RunAsync(string file, IReadOnlyList<string> args, TimeSpan timeout, CancellationToken ct = default)
+    private readonly List<string> _snapshots = ["2026-12-16-093012", "2026-12-16-083005", "2026-12-15-213044"];
+
+    public async Task<CommandResult> RunAsync(string file, IReadOnlyList<string> args, TimeSpan timeout, CancellationToken ct = default)
     {
-        string output = Path.GetFileName(file) switch
+        string name = Path.GetFileName(file);
+        // 比較久的指令：模擬等候，讓畫面上的「進行中」看得到
+        if (name is "softwareupdate" or "diskutil") await Task.Delay(1500, ct).ConfigureAwait(false);
+        string output = name switch
         {
+            "system_profiler" => args.Contains("SPInstallHistoryDataType")
+                ? "{\"SPInstallHistoryDataType\":[{\"_name\":\"macOS Sequoia 15.5\",\"install_date\":\"" + DateTime.UtcNow.AddDays(-48).ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture)
+                  + "\",\"package_source\":\"package_source_apple\"},{\"_name\":\"LINE\",\"install_date\":\"" + DateTime.UtcNow.AddDays(-5).ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture)
+                  + "\",\"package_source\":\"package_source_other\"}]}"
+                : PcMaintenance.Mac.Core.SystemInfo.DemoData.SystemProfilerJson(),
+            "fdesetup" => "FileVault is Off.\n",
+            "socketfilterfw" => "Firewall is enabled. (State = 1)\n",
+            "spctl" => "assessments enabled\n",
+            "softwareupdate" => "Software Update Tool\n\nFinding available software\nSoftware Update found the following new or updated software:\n* Label: macOS Sequoia 15.6-24G84\n\tTitle: macOS Sequoia 15.6, Version: 15.6, Size: 1820000KiB, Recommended: YES, Action: restart,\n",
+            "diskutil" => "Started file system verification on disk3s1 (Macintosh HD)\nVerifying file system.\nThe volume /dev/rdisk3s1 appears to be OK.\nFinished file system verification on disk3s1 (Macintosh HD)\n",
+            "tmutil" => "Snapshots for disk /:\n" + string.Concat(_snapshots.Select(d => $"com.apple.TimeMachine.{d}.local\n")),
+            "open" => "",
             "launchctl" => Launchctl(args),
             "osascript" => Osascript(args),
             "ps" => Ps(),
@@ -56,7 +73,7 @@ public sealed class PreviewCommands : ICommandRunner
             "mdls" => string.Join('\0', args.Skip(3).Select((_, i) => i % 4 == 3 ? "(null)" : DateTime.UtcNow.AddDays(-(i * 37 % 400)).ToString("yyyy-MM-dd HH:mm:ss +0000", CultureInfo.InvariantCulture))),
             _ => "",
         };
-        return Task.FromResult(new CommandResult(0, output, "", false));
+        return new CommandResult(0, output, "", false);
     }
 
     private string Launchctl(IReadOnlyList<string> args)
@@ -83,6 +100,11 @@ public sealed class PreviewCommands : ICommandRunner
     private string Osascript(IReadOnlyList<string> args)
     {
         var script = string.Join('\n', args.Where((_, i) => i % 2 == 1 && args[i - 1] == "-e"));
+        if (script.Contains("tmutil deletelocalsnapshots", StringComparison.Ordinal))
+        {
+            _snapshots.RemoveAll(d => script.Contains(d, StringComparison.Ordinal));
+            return "";
+        }
         if (script.Contains("do shell script", StringComparison.Ordinal))
         {
             // 系統服務：模擬輸入管理員密碼後執行

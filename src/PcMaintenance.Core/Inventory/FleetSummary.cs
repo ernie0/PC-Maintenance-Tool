@@ -177,6 +177,8 @@ public static partial class FleetSummary
         string Field(string name) => f.GetValueOrDefault(name, "").Trim();
         var concerns = new List<string>();
         var windowsName = Field("Windows");
+        // Mac 版匯出的同一欄寫 macOS 版本（例如「macOS 15.2」）
+        var osName = windowsName.StartsWith("macOS", StringComparison.Ordinal) ? "macOS" : "Windows";
 
         if (windowsName.Contains("Windows 10", StringComparison.Ordinal))
         {
@@ -193,8 +195,8 @@ public static partial class FleetSummary
         var updateText = Field("上次 Windows 更新");
         var lastUpdate = Date(updateText);
         if (lastUpdate is { } updated && (now.Date - updated.Date).TotalDays >= HealthLimits.StaleUpdateDays)
-            concerns.Add($"{(int)(now.Date - updated.Date).TotalDays} 天沒有安裝 Windows 更新");
-        else if (updateText is "無法讀取" or "沒有紀錄") concerns.Add("讀不到 Windows 更新紀錄");
+            concerns.Add($"{(int)(now.Date - updated.Date).TotalDays} 天沒有安裝 {osName} 更新");
+        else if (updateText is "無法讀取" or "沒有紀錄") concerns.Add($"讀不到 {osName} 更新紀錄");
         if (Field("更新安裝失敗").Length > 0) concerns.Add("有更新安裝失敗");
 
         foreach (Match m in UnhealthyDisk().Matches(Field("磁碟"))) concerns.Add($"磁碟健康狀態{m.Groups[1].Value}");
@@ -269,8 +271,8 @@ public static partial class FleetSummary
     [GeneratedRegex(@"（(警告|不良)）")]
     private static partial Regex UnhealthyDisk();
 
-    /// <summary>"C: 剩 242 GB／930 GB（26%）", as the computer-information export writes each drive.</summary>
-    [GeneratedRegex(@"([A-Za-z]): 剩 ([\d.]+) ([KMGT]?B)／([\d.]+) ([KMGT]?B)（(\d+)%）")]
+    /// <summary>"C: 剩 242 GB／930 GB（26%）", as the computer-information export writes each drive; the Mac version writes a volume name ("Macintosh HD: 剩 …").</summary>
+    [GeneratedRegex(@"(?:^|；)\s*([^；]+?): 剩 ([\d.]+) ([KMGT]?B)／([\d.]+) ([KMGT]?B)（(\d+)%）")]
     private static partial Regex VolumeSpace();
 
     [GeneratedRegex(@"(\d+)%")]
