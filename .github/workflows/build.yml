@@ -28,6 +28,9 @@ jobs:
       - name: 單元測試
         run: dotnet test tests/PcMaintenance.Core.Tests -c Release --no-build --nologo --logger "trx;LogFileName=results.trx" --results-directory TestResults
 
+      - name: Mac 版單元測試（在 Windows 上用測試資料）
+        run: dotnet test tests/PcMaintenance.Mac.Tests -c Release --no-build --nologo --logger "trx;LogFileName=mac.trx" --results-directory TestResults
+
       # 遠端協助：協定、加密通道、區網搜尋與連線驗證。被控端的擷取與編碼測試要實體顯示卡，CI 主機沒有，只跑連線關卡、位址篩選、無人值守（含需提權的權限鎖定測試）與安全桌面的授權和通道測試；安全桌面整段流程要編碼，留在本機跑。
       - name: 遠端協助單元測試
         run: |
@@ -41,3 +44,24 @@ jobs:
           name: test-results
           path: TestResults/*.trx
           if-no-files-found: ignore
+
+  # Mac 版：在真的 macOS 上跑測試（實際呼叫 system_profiler 與系統垃圾桶），並確認兩種架構都發佈得出來。
+  mac:
+    name: Mac 版測試（macOS）
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Mac 版單元測試（含真機測試）
+        run: dotnet test tests/PcMaintenance.Mac.Tests -c Release --nologo
+
+      - name: 發佈 Apple 晶片與 Intel 版
+        run: |
+          dotnet publish mac/PcMaintenance.Mac -c Release -r osx-arm64 --self-contained true -p:UseAppHost=true -o artifacts/mac-arm64 --nologo
+          dotnet publish mac/PcMaintenance.Mac -c Release -r osx-x64 --self-contained true -p:UseAppHost=true -o artifacts/mac-x64 --nologo
+          file artifacts/mac-arm64/PcMaintenance artifacts/mac-x64/PcMaintenance

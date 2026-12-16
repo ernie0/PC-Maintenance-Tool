@@ -6,3 +6,4 @@ TestResults/
 publish/
 dist/
 artifacts/
+__pycache__/

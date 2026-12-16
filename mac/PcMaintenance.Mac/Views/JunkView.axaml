@@ -1,0 +1,50 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="PcMaintenance.Mac.Views.JunkView">
+  <Grid>
+    <DockPanel>
+      <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="10" Margin="0,0,0,14">
+        <Button Classes="primary" Content="掃描" Command="{Binding ScanCommand}" />
+        <Button Classes="secondary" Content="清理勾選的項目" Command="{Binding AskCleanCommand}" />
+        <TextBlock Text="{Binding Status}" Classes="subtle" VerticalAlignment="Center" Margin="6,0,0,0" TextWrapping="Wrap" />
+      </StackPanel>
+      <Border Classes="card" Padding="0">
+        <ScrollViewer>
+          <ItemsControl ItemsSource="{Binding Items}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,0,0,1" Padding="18,12">
+                  <Grid ColumnDefinitions="Auto,*,120">
+                    <CheckBox IsChecked="{Binding IsSelected}" VerticalAlignment="Top" Margin="0,0,6,0" />
+                    <StackPanel Grid.Column="1" Spacing="3">
+                      <TextBlock Text="{Binding Category.Name}" FontWeight="SemiBold" />
+                      <TextBlock Text="{Binding Category.Description}" Classes="subtle" FontSize="13" TextWrapping="Wrap" />
+                      <TextBlock Text="{Binding Note}" IsVisible="{Binding HasNote}" Foreground="{StaticResource WarningTextBrush}" FontSize="13" TextWrapping="Wrap" />
+                      <TextBlock Text="{Binding Outcome}" IsVisible="{Binding Outcome, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                 Foreground="{StaticResource SuccessBrush}" FontSize="13" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="2" Text="{Binding SizeText}" HorizontalAlignment="Right" VerticalAlignment="Top" FontWeight="SemiBold" />
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </Border>
+    </DockPanel>
+
+    <!-- 確認 -->
+    <Border IsVisible="{Binding IsConfirming}" Background="#66000000">
+      <Border Classes="card" Width="500" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="24,20">
+        <StackPanel Spacing="14">
+          <TextBlock Text="確定要清理這些項目？" Classes="section" />
+          <TextBlock Text="{Binding ConfirmText}" TextWrapping="Wrap" LineHeight="22" />
+          <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
+            <Button Classes="secondary" Content="取消" Command="{Binding CancelCleanCommand}" />
+            <Button Classes="danger" Content="清理" Command="{Binding CleanCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Border>
+  </Grid>
+</UserControl>

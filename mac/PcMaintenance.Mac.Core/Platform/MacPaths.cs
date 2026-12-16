@@ -20,4 +20,18 @@ public static class MacPaths
     public static string CompanySettings => OperatingSystem.IsMacOS()
         ? "/Library/Application Support/PcMaintenance/settings.json"
         : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "PcMaintenance", "settings.json");
+
+    private static readonly Dictionary<string, string> FinderNames = new(StringComparer.Ordinal)
+    {
+        ["Desktop"] = "桌面", ["Documents"] = "文件", ["Downloads"] = "下載項目", ["Pictures"] = "圖片",
+        ["Music"] = "音樂", ["Movies"] = "影片", ["Library"] = "資源庫", ["Applications"] = "應用程式", ["Public"] = "公共",
+    };
+
+    /// <summary>家目錄底下的標準資料夾用 Finder 顯示的中文名稱（例如 Documents 顯示「文件」），其他照原名。</summary>
+    public static string DisplayName(string path)
+    {
+        string name = Path.GetFileName(Path.TrimEndingDirectorySeparator(path));
+        bool underHome = string.Equals(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(path)), Path.TrimEndingDirectorySeparator(Home), StringComparison.Ordinal);
+        return underHome && FinderNames.TryGetValue(name, out var shown) ? shown : name;
+    }
 }
