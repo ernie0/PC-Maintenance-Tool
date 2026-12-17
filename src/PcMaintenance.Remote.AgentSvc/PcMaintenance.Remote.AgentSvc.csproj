@@ -19,4 +19,8 @@
     <PackageReference Include="System.ServiceProcess.ServiceController" Version="10.0.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- 鎖定後的無人值守紀錄檔由服務（系統帳號）定時整理，用被控端同一套權限規則。 -->
+    <ProjectReference Include="..\PcMaintenance.Remote.Agent\PcMaintenance.Remote.Agent.csproj" />
+  </ItemGroup>
 </Project>

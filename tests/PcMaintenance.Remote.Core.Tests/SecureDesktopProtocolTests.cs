@@ -47,6 +47,18 @@ public class SecureDesktopProtocolTests
     }
 
     [Fact]
+    public void A_computer_on_another_subnet_also_gets_the_packet_at_its_own_address_and_subnet()
+    {
+        var locals = new[] { (IPAddress.Parse("192.0.2.20"), IPAddress.Parse("255.255.255.0")) };
+
+        Assert.Equal([IPAddress.Parse("198.51.100.37"), IPAddress.Parse("198.51.100.255")],
+            WakeOnLan.RemoteTargets(IPAddress.Parse("198.51.100.37"), locals));
+        Assert.Empty(WakeOnLan.RemoteTargets(IPAddress.Parse("192.0.2.37"), locals));
+        Assert.Empty(WakeOnLan.RemoteTargets(IPAddress.Loopback, locals));
+        Assert.Empty(WakeOnLan.RemoteTargets(IPAddress.Parse("198.51.100.255"), locals));
+    }
+
+    [Fact]
     public void Agent_info_keeps_only_valid_network_card_addresses()
     {
         byte[] payload = AgentInfoProtocol.Encode(new AgentInfo("123456789", "示範電腦", ["001122AABBCC", "不是位址", "000000000000"]));

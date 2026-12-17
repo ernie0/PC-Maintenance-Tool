@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Net;
+using System.Net.Sockets;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -29,6 +31,9 @@ public sealed partial class RemoteAssistViewModel : PageViewModel
     private static bool _mediaFoundationStarted;
     private static readonly TimeSpan FindByCodeTimeout = TimeSpan.FromSeconds(2.5);
     private static readonly TimeSpan ListTimeout = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan WakeWatchInterval = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan WakeWatchDuration = TimeSpan.FromMinutes(3);
+    private CancellationTokenSource? _wakeWatch; // 喚醒後等對方上線的背景查詢；開始連線或再按一次喚醒就停
 
     public override string Title => "遠端協助";
     public override string Subtitle => "連到員工或工地電腦，看畫面並協助操作";
@@ -135,7 +140,10 @@ public sealed partial class RemoteAssistViewModel : PageViewModel
 
     private bool CanSearch() => !IsSearching;
 
-    /// <summary>主要連法：用代碼在區網找到對方，再用密碼連線。</summary>
+    /// <summary>
+    /// 主要連法：用代碼在區網找到對方，再用密碼連線。連過的電腦另外直接向上次的位址查詢，
+    /// 所以經 VPN 或不同網段連過一次（用 IP）之後，下次輸入代碼也找得到；回覆的代碼要相符才會連。
+    /// </summary>
     [RelayCommand(CanExecute = nameof(CanSearch))]
     private async Task ConnectByCodeAsync()
     {
@@ -152,7 +160,7 @@ public sealed partial class RemoteAssistViewModel : PageViewModel
         IsSearching = true;
         Status = $"正在區網上尋找代碼 {shown}…";
         LanAgent? target;
-        try { target = (await LanFinder.FindAsync(code, FindByCodeTimeout)).FirstOrDefault(); }
+        try { target = (await LanFinder.FindAsync(code, FindByCodeTimeout, extraTargets: LastKnownAddress(code))).FirstOrDefault(); }
         catch (Exception ex) { Status = "搜尋失敗：" + ex.Message; return; }
         finally { IsSearching = false; }
 
@@ -163,6 +171,12 @@ public sealed partial class RemoteAssistViewModel : PageViewModel
         }
         StartDirect(target.Address.ToString(), target.Port, password, target.Name);
     }
+
+    /// <summary>連過這個代碼、而且上次用的是 IPv4 位址時，回傳那個位址的搜尋 port。</summary>
+    private IEnumerable<IPEndPoint>? LastKnownAddress(string code) =>
+        IPAddress.TryParse(_wakeBook.Find(code, null)?.LastHost, out var address) && address.AddressFamily == AddressFamily.InterNetwork
+            ? [new IPEndPoint(address, LanDiscoveryProtocol.DefaultPort)]
+            : null;
 
     /// <summary>列出區網上開著被控端的電腦，選一台就帶入代碼。</summary>
     [RelayCommand(CanExecute = nameof(CanSearch))]
@@ -231,7 +245,7 @@ public sealed partial class RemoteAssistViewModel : PageViewModel
 
     /// <summary>
     /// 網路喚醒：用上方的代碼（或進階的 IP）找連過的電腦，對區網廣播喚醒封包。
-    /// 要連過一次才有對方的網路卡位址；對方的 BIOS 與網路卡要開啟網路喚醒、而且要在同一個區網。
+    /// 要連過一次才有對方的網路卡位址；對方的 BIOS 與網路卡要開啟網路喚醒。同一個區網最可靠，別的網段要看路由器。
     /// </summary>
     [RelayCommand]
     private async Task WakeAsync()
@@ -243,12 +257,47 @@ public sealed partial class RemoteAssistViewModel : PageViewModel
             return;
         }
         int sent;
-        try { sent = await WakeOnLan.SendAsync(entry.MacAddresses); }
+        try { sent = await WakeOnLan.SendAsync(entry.MacAddresses, entry.LastHost); }
         catch (Exception ex) { Status = "喚醒封包送不出去：" + ex.Message; return; }
         string name = string.IsNullOrEmpty(entry.Name) ? "對方電腦" : entry.Name;
-        Status = sent == 0
-            ? "喚醒封包送不出去：這台電腦目前沒有可用的網路。"
-            : $"已送出喚醒封包給 {name}。對方大約 30 秒到 1 分鐘開機，之後再按「連線」。（要在同一個區網，對方的 BIOS 與網路卡也要開啟網路喚醒）";
+        if (sent == 0) { Status = "喚醒封包送不出去：這台電腦目前沒有可用的網路。"; return; }
+        Status = $"已送出喚醒封包給 {name}，正在等它開機（最多 3 分鐘，看到對方的被控端就會通知你）。同一個區網最可靠；對方的 BIOS 與網路卡也要開啟網路喚醒。";
+        // 不 await：等待期間「喚醒」「連線」按鈕都要能按
+        if (LanDiscoveryProtocol.IsValidCode(entry.Code)) _ = WatchForWakeAsync(entry.Code, name, Status);
+    }
+
+    /// <summary>
+    /// 喚醒後每 5 秒用代碼找一次對方，找到就提示可以連線；3 分鐘內沒找到就說明可能的原因。
+    /// 開始連線或再按一次喚醒時停止。逾時的說明只在狀態列還是喚醒訊息時才顯示，不蓋掉使用者之後做的事。
+    /// </summary>
+    private async Task WatchForWakeAsync(string code, string name, string wakeStatus)
+    {
+        _wakeWatch?.Cancel();
+        using var watch = new CancellationTokenSource(WakeWatchDuration);
+        _wakeWatch = watch;
+        try
+        {
+            while (true)
+            {
+                await Task.Delay(WakeWatchInterval, watch.Token);
+                if (IsConnected) return;
+                var found = await LanFinder.FindAsync(code, FindByCodeTimeout, extraTargets: LastKnownAddress(code), ct: watch.Token);
+                if (found.Count > 0 && !IsConnected && ReferenceEquals(_wakeWatch, watch))
+                {
+                    ConnectCode = LanDiscoveryProtocol.FormatCode(code);
+                    Status = $"{name} 已開機，被控端也開著了。輸入對方視窗上的密碼（或無人值守的固定密碼）後按「連線」。";
+                    return;
+                }
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) when (ex is System.Net.Sockets.SocketException or InvalidOperationException) { return; }
+        finally { if (ReferenceEquals(_wakeWatch, watch)) _wakeWatch = null; }
+
+        if (!watch.Token.IsCancellationRequested || IsConnected || Status != wakeStatus) return;
+        if (_wakeWatch is null)
+            Status = $"3 分鐘內沒有看到 {name} 的被控端。對方可能還沒開機（網路卡或 BIOS 沒開網路喚醒、或不在同一個區網），"
+                   + "也可能已開機但沒開被控端（裝了被控端系統服務才會開機就待命）。";
     }
 
     private static string DigitsOnly(string? text) => new((text ?? "").Where(char.IsAsciiDigit).ToArray());
@@ -258,6 +307,7 @@ public sealed partial class RemoteAssistViewModel : PageViewModel
 
     private void Start(Func<ViewerClient, Task> run)
     {
+        _wakeWatch?.Cancel();
         Disconnect();
         EnsureMediaFoundation();
         var cts = new CancellationTokenSource();

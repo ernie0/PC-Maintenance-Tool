@@ -169,6 +169,44 @@ public sealed class UnattendedProtectionTests : IDisposable
     }
 
     [ElevatedFact]
+    public void The_service_trims_a_full_locked_record_and_keeps_it_append_only()
+    {
+        // 需要提權：先真的鎖定，再把紀錄檔塞到超過整理門檻（模擬很久沒有系統管理員開設定）。
+        var protection = new WindowsUnattendedProtection(managedDirectory: _folder.Directory);
+        var store = new UnattendedStore(_folder.ConfigPath, protection: protection);
+        store.SetPassword("工地-A1-密碼");
+        Assert.True(store.Locked);
+        string line = "{\"Utc\":\"2026-12-01T00:00:00+00:00\",\"Result\":\"NotPaired\",\"Label\":\"舊的\"}\n";
+        File.AppendAllText(_folder.AuditPath, string.Concat(Enumerable.Repeat(line, 20_000)));
+        File.AppendAllText(_folder.AuditPath, "{\"Utc\":\"2026-12-02T00:00:00+00:00\",\"Result\":\"Accepted\",\"Label\":\"最新\"}\n");
+        Assert.True(new FileInfo(_folder.AuditPath).Length > 1024 * 1024);
+
+        Assert.True(protection.MaintainLockedAudit(_folder.ConfigPath, _folder.AuditPath));
+
+        Assert.True(new FileInfo(_folder.AuditPath).Length <= UnattendedAudit.TrimKeepBytes);
+        Assert.Equal("最新", new UnattendedAudit(_folder.AuditPath).Recent(1).Single().Label);
+        var users = new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null);
+        var administrators = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
+        var security = new FileInfo(_folder.AuditPath).GetAccessControl();
+        Assert.Equal(administrators, security.GetOwner(typeof(SecurityIdentifier)));
+        Assert.Contains(security.GetAccessRules(true, false, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>(),
+            r => r.IdentityReference.Equals(users) && r.FileSystemRights.HasFlag(FileSystemRights.AppendData)
+                && !r.FileSystemRights.HasFlag(FileSystemRights.WriteData));
+        Assert.False(protection.MaintainLockedAudit(_folder.ConfigPath, _folder.AuditPath)); // 已經夠小，不再動
+    }
+
+    [NonElevatedFact]
+    public void Without_administrator_rights_the_record_is_left_alone()
+    {
+        File.WriteAllText(_folder.ConfigPath, "{}");
+        File.WriteAllText(_folder.AuditPath, new string('x', 2 * 1024 * 1024));
+        var protection = new WindowsUnattendedProtection(managedDirectory: _folder.Directory);
+
+        Assert.False(protection.MaintainLockedAudit(_folder.ConfigPath, _folder.AuditPath));
+        Assert.Equal(2 * 1024 * 1024, new FileInfo(_folder.AuditPath).Length);
+    }
+
+    [ElevatedFact]
     public void An_administrator_taking_over_settings_made_without_locking_makes_them_administrator_only()
     {
         // 先用「管不到這個資料夾」的保護建立設定：和登入的帳號自己設定時一樣，存檔不會鎖。
